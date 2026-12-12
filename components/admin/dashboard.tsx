@@ -8,8 +8,17 @@ import { UsageMap } from "@/components/admin/usage-map";
 import { UsagePanel } from "@/components/admin/usage-panel";
 import { summarizeUsage } from "@/lib/admin-usage";
 import type { AdminData, AdminViewer } from "@/lib/admin.server";
+import type { ReactNode } from "react";
 
-export function AdminDashboard({ viewer, data }: { viewer: AdminViewer; data: AdminData }) {
+export function AdminDashboard({
+  viewer,
+  data,
+  children,
+}: {
+  viewer: AdminViewer;
+  data: AdminData;
+  children?: ReactNode;
+}) {
   const { insights } = data;
   const now = Date.parse(insights.generatedAt);
 
@@ -100,6 +109,8 @@ export function AdminDashboard({ viewer, data }: { viewer: AdminViewer; data: Ad
         ),
         broadcasts: <BroadcastsPanel deviceCount={data.deviceCount} />,
       }}
-    />
+    >
+      {children}
+    </AdminShell>
   );
 }

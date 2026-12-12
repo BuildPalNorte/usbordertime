@@ -3,6 +3,12 @@
 import { SignOutButton } from "@/components/admin/sign-out-button";
 import { REDUCED, SPRING } from "@/components/wallet/motion";
 import { ThemeSwitch } from "@/components/wallet/theme-switch";
+import {
+  adminSectionFromPath,
+  adminSectionLabel,
+  adminSectionPath,
+  type AdminSection,
+} from "@/lib/admin-routes";
 import type { ActivityFilter, StepKey } from "@/lib/admin-insights";
 import { formatAgo } from "@/lib/admin-time";
 import type { ChatFilter } from "@/lib/admin-usage";
@@ -23,29 +29,36 @@ import { Button, Drawer, Separator, useOverlayState } from "@heroui/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type Dispatch,
   type ForwardRefExoticComponent,
   type HTMLAttributes,
+  type MouseEvent,
   type ReactNode,
   type RefAttributes,
   type SetStateAction,
 } from "react";
 
-export type AdminTabId =
-  | "pulse"
-  | "crossings"
-  | "map"
-  | "cameras"
-  | "riders"
-  | "growth"
-  | "broadcasts";
+const NAV = { scroll: false } as const;
+
+function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.defaultPrevented
+  );
+}
 
 type AnimatedIconHandle = {
   startAnimation: () => void;
@@ -57,7 +70,7 @@ type IconComponent = ForwardRefExoticComponent<
 >;
 
 type NavItem = {
-  id: AdminTabId;
+  id: AdminSection;
   label: string;
   subtitle: string;
   group: "operations" | "audience";
@@ -67,49 +80,49 @@ type NavItem = {
 export const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   {
     id: "pulse",
-    label: "Pulse",
+    label: adminSectionLabel("pulse"),
     subtitle: "Live border status, rider opens, and platform health right now.",
     group: "operations",
     icon: BoltIcon,
   },
   {
     id: "crossings",
-    label: "Crossings",
+    label: adminSectionLabel("crossings"),
     subtitle: "Bridge demand, city distribution, feature use, exchange, and check-in chat.",
     group: "operations",
     icon: ArrowsRightLeftIcon,
   },
   {
     id: "map",
-    label: "Map",
+    label: adminSectionLabel("map"),
     subtitle: "Where riders came from and how every border port performs spatially.",
     group: "operations",
     icon: MapIcon,
   },
   {
     id: "cameras",
-    label: "Cameras",
+    label: adminSectionLabel("cameras"),
     subtitle: "Live HLS streams, snapshot endpoints, embeds, and provider coverage.",
     group: "operations",
     icon: VideoCameraIcon,
   },
   {
     id: "riders",
-    label: "Riders",
+    label: adminSectionLabel("riders"),
     subtitle: "Search accounts, inspect onboarding progress, bridges, and invite chains.",
     group: "audience",
     icon: UsersIcon,
   },
   {
     id: "growth",
-    label: "Growth",
+    label: adminSectionLabel("growth"),
     subtitle: "Arrivals, daily accounts and guests, referral channels, inviters, and campaigns.",
     group: "audience",
     icon: ArrowTrendingUpIcon,
   },
   {
     id: "broadcasts",
-    label: "Broadcasts",
+    label: adminSectionLabel("broadcasts"),
     subtitle: "Send or schedule push notifications and manage the active in-app notice.",
     group: "audience",
     icon: MegaphoneIcon,
@@ -131,8 +144,8 @@ export type CrossingsIntent = {
 };
 
 type AdminNavContextValue = {
-  tab: AdminTabId;
-  openTab: (tab: AdminTabId) => void;
+  tab: AdminSection;
+  openTab: (tab: AdminSection) => void;
   focusAccount: (accountId: string) => void;
   filterRidersByStep: (step: StepKey) => void;
   filterRidersByActivity: (activity: ActivityFilter) => void;
@@ -163,6 +176,7 @@ export function AdminShell({
   flaggedChatCount,
   initialAnnouncements,
   panels,
+  children,
 }: {
   viewer: { name: string; email: string };
   feed: { fetchedAt: string; ports: number } | null;
@@ -172,9 +186,12 @@ export function AdminShell({
   cameraCount: number;
   flaggedChatCount: number;
   initialAnnouncements: Announcement[];
-  panels: Record<AdminTabId, ReactNode>;
+  panels: Record<AdminSection, ReactNode>;
+  children?: ReactNode;
 }) {
-  const [tab, setTab] = useState<AdminTabId>("pulse");
+  const pathname = usePathname();
+  const router = useRouter();
+  const tab = adminSectionFromPath(pathname) ?? "pulse";
   const [announcements, setAnnouncements] = useState<Announcement[]>(initialAnnouncements);
   const [ridersIntent, setRidersIntent] = useState<RidersIntent | null>(null);
   const [crossingsIntent, setCrossingsIntent] = useState<CrossingsIntent | null>(null);
@@ -212,17 +229,24 @@ export function AdminShell({
     }
   }, [reduce]);
 
-  const openTab = useCallback(
-    (next: AdminTabId) => {
-      if (next !== tab) {
-        haptic("selection");
-        setRidersIntent(null);
-        setCrossingsIntent(null);
-        setTab(next);
-        scrollWorkspaceTop();
-      }
+  const beginSectionChange = useCallback(
+    (next: AdminSection) => {
+      if (next === tab) return;
+      haptic("selection");
+      setRidersIntent(null);
+      setCrossingsIntent(null);
+      scrollWorkspaceTop();
     },
-    [tab, scrollWorkspaceTop],
+    [scrollWorkspaceTop, tab],
+  );
+
+  const openTab = useCallback(
+    (next: AdminSection) => {
+      if (next === tab) return;
+      beginSectionChange(next);
+      router.push(adminSectionPath(next), NAV);
+    },
+    [beginSectionChange, router, tab],
   );
 
   const focusAccount = useCallback(
@@ -230,10 +254,10 @@ export function AdminShell({
       haptic("selection");
       tokenRef.current += 1;
       setRidersIntent({ accountId, token: tokenRef.current });
-      setTab("riders");
+      router.push(adminSectionPath("riders"), NAV);
       scrollWorkspaceTop();
     },
-    [scrollWorkspaceTop],
+    [router, scrollWorkspaceTop],
   );
 
   const filterRidersByStep = useCallback(
@@ -241,10 +265,10 @@ export function AdminShell({
       haptic("selection");
       tokenRef.current += 1;
       setRidersIntent({ step, token: tokenRef.current });
-      setTab("riders");
+      router.push(adminSectionPath("riders"), NAV);
       scrollWorkspaceTop();
     },
-    [scrollWorkspaceTop],
+    [router, scrollWorkspaceTop],
   );
 
   const filterRidersByActivity = useCallback(
@@ -252,10 +276,10 @@ export function AdminShell({
       haptic("selection");
       tokenRef.current += 1;
       setRidersIntent({ activity, token: tokenRef.current });
-      setTab("riders");
+      router.push(adminSectionPath("riders"), NAV);
       scrollWorkspaceTop();
     },
-    [scrollWorkspaceTop],
+    [router, scrollWorkspaceTop],
   );
 
   const openCrossings = useCallback(
@@ -263,11 +287,17 @@ export function AdminShell({
       haptic("selection");
       tokenRef.current += 1;
       setCrossingsIntent({ ...options, token: tokenRef.current });
-      setTab("crossings");
+      router.push(adminSectionPath("crossings"), NAV);
       if (!options?.focusChat) scrollWorkspaceTop();
     },
-    [scrollWorkspaceTop],
+    [router, scrollWorkspaceTop],
   );
+
+  useEffect(() => {
+    for (const item of ADMIN_NAV_ITEMS) {
+      router.prefetch(adminSectionPath(item.id));
+    }
+  }, [router]);
 
   const clearRidersIntent = useCallback(() => setRidersIntent(null), []);
   const clearCrossingsIntent = useCallback(() => setCrossingsIntent(null), []);
@@ -306,7 +336,7 @@ export function AdminShell({
   const operationsNav = ADMIN_NAV_ITEMS.filter((item) => item.group === "operations");
   const audienceNav = ADMIN_NAV_ITEMS.filter((item) => item.group === "audience");
 
-  const badgeFor = (id: AdminTabId): { label: string; tone: "neutral" | "accent" | "danger" } | null => {
+  const badgeFor = (id: AdminSection): { label: string; tone: "neutral" | "accent" | "danger" } | null => {
     if (id === "crossings" && flaggedChatCount > 0) {
       return { label: `${flaggedChatCount} flagged`, tone: "danger" };
     }
@@ -323,8 +353,8 @@ export function AdminShell({
     return null;
   };
 
-  const selectDrawerTab = (next: AdminTabId) => {
-    openTab(next);
+  const selectDrawerTab = (next: AdminSection) => {
+    beginSectionChange(next);
     drawerState.close();
   };
 
@@ -404,7 +434,7 @@ export function AdminShell({
                     active={tab === item.id}
                     badge={badgeFor(item.id)}
                     reduce={Boolean(reduce)}
-                    onSelect={() => openTab(item.id)}
+                    onSelect={() => beginSectionChange(item.id)}
                   />
                 ))}
               </ul>
@@ -420,7 +450,7 @@ export function AdminShell({
                     active={tab === item.id}
                     badge={badgeFor(item.id)}
                     reduce={Boolean(reduce)}
-                    onSelect={() => openTab(item.id)}
+                    onSelect={() => beginSectionChange(item.id)}
                   />
                 ))}
               </ul>
@@ -670,19 +700,21 @@ export function AdminShell({
 
               <div className="flex flex-wrap items-center gap-2.5">
                 {tab !== "broadcasts" && (
-                  <button
-                    type="button"
+                  <Link
+                    href={adminSectionPath("broadcasts")}
+                    scroll={false}
                     onMouseEnter={() => !reduce && broadcastIconRef.current?.startAnimation()}
                     onMouseLeave={() => broadcastIconRef.current?.stopAnimation()}
-                    onClick={() => {
+                    onClick={(event) => {
+                      if (!plainClick(event)) return;
                       if (!reduce) broadcastIconRef.current?.startAnimation();
-                      openTab("broadcasts");
+                      beginSectionChange("broadcasts");
                     }}
                     className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-foreground px-4 text-[13px] font-semibold whitespace-nowrap text-background transition-transform duration-100 ease-out active:scale-[0.97]"
                   >
                     <MegaphoneIcon ref={broadcastIconRef} size={16} className="flex shrink-0 items-center" aria-hidden />
                     <span>{activeAnnouncement ? "Manage broadcast" : "New broadcast"}</span>
-                  </button>
+                  </Link>
                 )}
               </div>
             </div>
@@ -717,6 +749,7 @@ export function AdminShell({
                   {panels[tab]}
                 </motion.div>
               </AnimatePresence>
+              {children}
             </div>
           </div>
         </div>
@@ -743,12 +776,14 @@ function SidebarNavItem({
 
   return (
     <li>
-      <button
-        type="button"
+      <Link
+        href={adminSectionPath(item.id)}
+        scroll={false}
         aria-current={active ? "page" : undefined}
         onMouseEnter={() => !reduce && iconRef.current?.startAnimation()}
         onMouseLeave={() => iconRef.current?.stopAnimation()}
-        onClick={() => {
+        onClick={(event) => {
+          if (!plainClick(event)) return;
           if (!reduce) iconRef.current?.startAnimation();
           onSelect();
         }}
@@ -789,7 +824,7 @@ function SidebarNavItem({
             {badge.label}
           </span>
         )}
-      </button>
+      </Link>
     </li>
   );
 }
@@ -812,18 +847,20 @@ function DrawerNavItem({
 
   return (
     <li>
-      <Button
-        variant="ghost"
-        fullWidth
+      <Link
+        href={adminSectionPath(item.id)}
+        scroll={false}
         aria-current={active ? "page" : undefined}
-        onHoverStart={() => !reduce && iconRef.current?.startAnimation()}
-        onHoverEnd={() => iconRef.current?.stopAnimation()}
-        onPress={() => {
+        onMouseEnter={() => !reduce && iconRef.current?.startAnimation()}
+        onMouseLeave={() => iconRef.current?.stopAnimation()}
+        onClick={(event) => {
+          if (!plainClick(event)) return;
           if (!reduce) iconRef.current?.startAnimation();
           onSelect();
         }}
         className={cn(
-          "h-11 justify-between rounded-2xl px-3 text-[14px] font-medium",
+          "flex h-11 w-full items-center justify-between gap-2 rounded-2xl px-3 text-[14px] font-medium",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           active
             ? "border border-line bg-background text-foreground shadow-xs"
             : "text-muted hover:bg-surface-strong/50 hover:text-foreground",
@@ -855,7 +892,7 @@ function DrawerNavItem({
             {badge.label}
           </span>
         )}
-      </Button>
+      </Link>
     </li>
   );
 }
