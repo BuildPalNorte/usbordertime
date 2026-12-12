@@ -29,15 +29,13 @@ import { formatAgo, formatMoment } from "@/lib/admin-time";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
 import { REFERRAL_LABEL, REFERRALS } from "@/lib/referral";
-import {
-  AdjustmentsHorizontalIcon,
-  ArrowTopRightOnSquareIcon,
-  BellIcon,
-  CheckCircleIcon,
-  ChevronRightIcon,
-  MapPinIcon,
-  UsersIcon,
-} from "@heroicons/react/24/outline";
+import { AdjustmentsHorizontalIcon } from "@heroicons-animated/react/adjustments-horizontal";
+import { ArrowTopRightOnSquareIcon } from "@heroicons-animated/react/arrow-top-right-on-square";
+import { BellIcon } from "@heroicons-animated/react/bell";
+import { CheckCircleIcon } from "@heroicons-animated/react/check-circle";
+import { ChevronRightIcon } from "@heroicons-animated/react/chevron-right";
+import { MapPinIcon } from "@heroicons-animated/react/map-pin";
+import { UsersIcon } from "@heroicons-animated/react/users";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 const ACTIVITY: { value: AccountFilter["activity"]; label: string }[] = [
@@ -306,7 +304,7 @@ export function AccountList({
                   : "border-line bg-background text-foreground hover:bg-surface-strong/50",
               )}
             >
-              <AdjustmentsHorizontalIcon className="size-4" aria-hidden />
+              <AdjustmentsHorizontalIcon size={16} className="flex items-center" aria-hidden />
               <span>Filters{extraChosen.length > 0 ? ` (${extraChosen.length})` : ""}</span>
             </button>
           </div>
@@ -363,7 +361,7 @@ export function AccountList({
       {/* Rider List */}
       {shown.length === 0 ? (
         <AdminEmpty
-          icon={<UsersIcon className="size-5" aria-hidden />}
+          icon={<UsersIcon size={20} className="flex items-center" aria-hidden />}
           title="No riders match those filters"
           detail="Try clearing your search or broadening one of the filter groups."
         />
@@ -393,9 +391,10 @@ export function AccountList({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <ChevronRightIcon
+                            size={14}
                             aria-hidden
                             className={cn(
-                              "size-3.5 shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+                              "flex shrink-0 items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
                               expanded && "rotate-90 text-foreground",
                             )}
                           />
@@ -410,7 +409,7 @@ export function AccountList({
                               className="inline-flex items-center gap-0.5 rounded-full bg-accent/12 px-1.5 py-0.5 text-[10px] font-medium text-accent"
                               title={`${account.devices} push ${account.devices === 1 ? "device" : "devices"}`}
                             >
-                              <BellIcon className="size-3" aria-hidden />
+                              <BellIcon size={12} className="flex items-center" aria-hidden />
                               Push
                             </span>
                           )}
@@ -419,7 +418,7 @@ export function AccountList({
                               className="inline-flex items-center gap-0.5 rounded-full border border-line bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted"
                               title={formatAccountLocation(account.location)}
                             >
-                              <MapPinIcon className="size-3" aria-hidden />
+                              <MapPinIcon size={12} className="flex items-center" aria-hidden />
                               GPS
                             </span>
                           )}
@@ -533,7 +532,7 @@ export function AccountList({
                                     className="inline-flex items-center gap-1 font-medium text-accent hover:underline tabular-nums"
                                   >
                                     <span>{formatAccountLocation(account.location)}</span>
-                                    <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden />
+                                    <ArrowTopRightOnSquareIcon size={14} className="flex items-center" aria-hidden />
                                   </a>
                                 ) : (
                                   <span className="text-muted">Not shared</span>
@@ -617,9 +616,10 @@ export function AccountList({
                                   )}
                                 >
                                   <CheckCircleIcon
+                                    size={16}
                                     aria-hidden
                                     className={cn(
-                                      "size-4 shrink-0",
+                                      "flex shrink-0 items-center",
                                       done ? "text-accent" : "text-muted/35",
                                     )}
                                   />

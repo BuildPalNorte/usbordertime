@@ -3,7 +3,9 @@
 import { REDUCED, SPRING } from "@/components/wallet/motion";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { ChevronDownIcon } from "@heroicons-animated/react/chevron-down";
+import { MagnifyingGlassIcon } from "@heroicons-animated/react/magnifying-glass";
+import { XMarkIcon } from "@heroicons-animated/react/x-mark";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
@@ -125,8 +127,9 @@ export function AdminSearchInput({
   return (
     <div className={cn("relative flex min-w-0 items-center", className)}>
       <MagnifyingGlassIcon
+        size={16}
         aria-hidden
-        className="pointer-events-none absolute left-3.5 size-4 text-muted"
+        className="pointer-events-none absolute left-3.5 flex items-center text-muted"
       />
       <input
         type="search"
@@ -150,7 +153,7 @@ export function AdminSearchInput({
           }}
           className="absolute right-2 flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-strong hover:text-foreground active:scale-95"
         >
-          <XMarkIcon className="size-4" aria-hidden />
+          <XMarkIcon size={16} className="flex items-center" aria-hidden />
         </button>
       )}
     </div>
@@ -182,9 +185,10 @@ export function AdminExpandButton({
       >
         <span>{expanded ? "Show fewer" : `Show all ${total.toLocaleString("en-US")} ${noun}`}</span>
         <ChevronDownIcon
+          size={16}
           aria-hidden
           className={cn(
-            "size-4 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+            "flex items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
             expanded && "rotate-180",
           )}
         />

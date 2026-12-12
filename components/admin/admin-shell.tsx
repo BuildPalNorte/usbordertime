@@ -9,18 +9,16 @@ import type { ChatFilter } from "@/lib/admin-usage";
 import type { Announcement } from "@/lib/announcement";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import {
-  ArrowLeftIcon,
-  ArrowTrendingUpIcon,
-  ArrowsRightLeftIcon,
-  Bars3Icon,
-  BoltIcon,
-  ExclamationTriangleIcon,
-  MapIcon,
-  MegaphoneIcon,
-  UsersIcon,
-  VideoCameraIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, type ArrowLeftIconHandle } from "@heroicons-animated/react/arrow-left";
+import { ArrowTrendingUpIcon } from "@heroicons-animated/react/arrow-trending-up";
+import { ArrowsRightLeftIcon } from "@heroicons-animated/react/arrows-right-left";
+import { Bars3Icon, type Bars3IconHandle } from "@heroicons-animated/react/bars-3";
+import { BoltIcon } from "@heroicons-animated/react/bolt";
+import { ExclamationTriangleIcon } from "@heroicons-animated/react/exclamation-triangle";
+import { MapIcon } from "@heroicons-animated/react/map";
+import { MegaphoneIcon, type MegaphoneIconHandle } from "@heroicons-animated/react/megaphone";
+import { UsersIcon } from "@heroicons-animated/react/users";
+import { VideoCameraIcon } from "@heroicons-animated/react/video-camera";
 import { Button, Drawer, Separator, useOverlayState } from "@heroui/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
@@ -32,11 +30,12 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
   type Dispatch,
+  type ForwardRefExoticComponent,
+  type HTMLAttributes,
   type ReactNode,
+  type RefAttributes,
   type SetStateAction,
-  type SVGProps,
 } from "react";
 
 export type AdminTabId =
@@ -48,7 +47,14 @@ export type AdminTabId =
   | "growth"
   | "broadcasts";
 
-type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
+type AnimatedIconHandle = {
+  startAnimation: () => void;
+  stopAnimation: () => void;
+};
+
+type IconComponent = ForwardRefExoticComponent<
+  HTMLAttributes<HTMLDivElement> & { size?: number } & RefAttributes<AnimatedIconHandle>
+>;
 
 type NavItem = {
   id: AdminTabId;
@@ -173,12 +179,19 @@ export function AdminShell({
   const [ridersIntent, setRidersIntent] = useState<RidersIntent | null>(null);
   const [crossingsIntent, setCrossingsIntent] = useState<CrossingsIntent | null>(null);
   const tokenRef = useRef(0);
+  const menuIconRef = useRef<Bars3IconHandle>(null);
+  const broadcastIconRef = useRef<MegaphoneIconHandle>(null);
+  const desktopBackRef = useRef<ArrowLeftIconHandle>(null);
+  const drawerBackRef = useRef<ArrowLeftIconHandle>(null);
+  const reduce = useReducedMotion();
   const drawerState = useOverlayState({
     onOpenChange: (open) => {
       haptic(open ? "selection" : "light");
+      if (!reduce) {
+        menuIconRef.current?.startAnimation();
+      }
     },
   });
-  const reduce = useReducedMotion();
 
   const activeAnnouncement = useMemo(
     () => announcements.find((entry) => entry.status === "sent" && entry.active) ?? null,
@@ -426,9 +439,11 @@ export function AdminShell({
             <div className="flex items-center justify-between gap-2 border-t border-line pt-2 px-1.5">
               <Link
                 href="/"
+                onMouseEnter={() => !reduce && desktopBackRef.current?.startAnimation()}
+                onMouseLeave={() => desktopBackRef.current?.stopAnimation()}
                 className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
               >
-                <ArrowLeftIcon className="size-3.5" aria-hidden />
+                <ArrowLeftIcon ref={desktopBackRef} size={14} className="flex shrink-0 items-center" aria-hidden />
                 Back to app
               </Link>
               <SignOutButton />
@@ -452,9 +467,16 @@ export function AdminShell({
                   isIconOnly
                   variant="ghost"
                   aria-label="Open navigation menu"
+                  onHoverStart={() => !reduce && menuIconRef.current?.startAnimation()}
+                  onHoverEnd={() => menuIconRef.current?.stopAnimation()}
                   className="-ml-1.5 relative size-10 rounded-full text-foreground"
                 >
-                  <Bars3Icon className="size-5" aria-hidden />
+                  <Bars3Icon
+                    ref={menuIconRef}
+                    size={20}
+                    className="flex shrink-0 items-center justify-center [&>svg]:m-0 [&>svg]:size-5"
+                    aria-hidden
+                  />
                   {flaggedChatCount > 0 && (
                     <span
                       aria-hidden
@@ -538,13 +560,14 @@ export function AdminShell({
                             </p>
                             <ul className="space-y-1">
                               {operationsNav.map((item) => (
-                                <DrawerNavItem
-                                  key={item.id}
-                                  item={item}
-                                  active={tab === item.id}
-                                  badge={badgeFor(item.id)}
-                                  onSelect={() => selectDrawerTab(item.id)}
-                                />
+                                  <DrawerNavItem
+                                    key={item.id}
+                                    item={item}
+                                    active={tab === item.id}
+                                    badge={badgeFor(item.id)}
+                                    reduce={Boolean(reduce)}
+                                    onSelect={() => selectDrawerTab(item.id)}
+                                  />
                               ))}
                             </ul>
                           </div>
@@ -555,13 +578,14 @@ export function AdminShell({
                             </p>
                             <ul className="space-y-1">
                               {audienceNav.map((item) => (
-                                <DrawerNavItem
-                                  key={item.id}
-                                  item={item}
-                                  active={tab === item.id}
-                                  badge={badgeFor(item.id)}
-                                  onSelect={() => selectDrawerTab(item.id)}
-                                />
+                                  <DrawerNavItem
+                                    key={item.id}
+                                    item={item}
+                                    active={tab === item.id}
+                                    badge={badgeFor(item.id)}
+                                    reduce={Boolean(reduce)}
+                                    onSelect={() => selectDrawerTab(item.id)}
+                                  />
                               ))}
                             </ul>
                           </div>
@@ -583,9 +607,11 @@ export function AdminShell({
                           <Link
                             href="/"
                             onClick={() => drawerState.close()}
+                            onMouseEnter={() => !reduce && drawerBackRef.current?.startAnimation()}
+                            onMouseLeave={() => drawerBackRef.current?.stopAnimation()}
                             className="inline-flex min-h-10 items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
                           >
-                            <ArrowLeftIcon className="size-3.5" aria-hidden />
+                            <ArrowLeftIcon ref={drawerBackRef} size={14} className="flex shrink-0 items-center" aria-hidden />
                             Back to app
                           </Link>
                           <SignOutButton />
@@ -646,10 +672,15 @@ export function AdminShell({
                 {tab !== "broadcasts" && (
                   <button
                     type="button"
-                    onClick={() => openTab("broadcasts")}
+                    onMouseEnter={() => !reduce && broadcastIconRef.current?.startAnimation()}
+                    onMouseLeave={() => broadcastIconRef.current?.stopAnimation()}
+                    onClick={() => {
+                      if (!reduce) broadcastIconRef.current?.startAnimation();
+                      openTab("broadcasts");
+                    }}
                     className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-foreground px-4 text-[13px] font-semibold whitespace-nowrap text-background transition-transform duration-100 ease-out active:scale-[0.97]"
                   >
-                    <MegaphoneIcon className="size-4" aria-hidden />
+                    <MegaphoneIcon ref={broadcastIconRef} size={16} className="flex shrink-0 items-center" aria-hidden />
                     <span>{activeAnnouncement ? "Manage broadcast" : "New broadcast"}</span>
                   </button>
                 )}
@@ -661,7 +692,7 @@ export function AdminShell({
                 role="alert"
                 className="mt-5 flex items-center gap-2.5 rounded-2xl border border-danger/25 bg-danger/8 px-4 py-3 text-[13px] font-medium text-danger"
               >
-                <ExclamationTriangleIcon className="size-4 shrink-0" aria-hidden />
+                <ExclamationTriangleIcon size={16} className="flex shrink-0 items-center" aria-hidden />
                 <span>Some database figures could not be read on this load. Refresh to try again.</span>
               </div>
             )}
@@ -708,12 +739,19 @@ function SidebarNavItem({
   onSelect: () => void;
 }) {
   const Icon = item.icon;
+  const iconRef = useRef<AnimatedIconHandle>(null);
+
   return (
     <li>
       <button
         type="button"
         aria-current={active ? "page" : undefined}
-        onClick={onSelect}
+        onMouseEnter={() => !reduce && iconRef.current?.startAnimation()}
+        onMouseLeave={() => iconRef.current?.stopAnimation()}
+        onClick={() => {
+          if (!reduce) iconRef.current?.startAnimation();
+          onSelect();
+        }}
         className={cn(
           "relative flex h-10 w-full items-center justify-between gap-2 rounded-2xl px-3 text-[14px] font-medium transition-transform duration-100 ease-out active:scale-[0.98]",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
@@ -729,7 +767,12 @@ function SidebarNavItem({
           />
         )}
         <span className="relative flex min-w-0 items-center gap-2.5">
-          <Icon className={cn("size-[18px] shrink-0", active ? "text-accent" : "text-muted")} aria-hidden />
+          <Icon
+            ref={iconRef}
+            size={18}
+            className={cn("flex shrink-0 items-center justify-center", active ? "text-accent" : "text-muted")}
+            aria-hidden
+          />
           <span className="truncate">{item.label}</span>
         </span>
         {badge && (
@@ -755,21 +798,30 @@ function DrawerNavItem({
   item,
   active,
   badge,
+  reduce,
   onSelect,
 }: {
   item: NavItem;
   active: boolean;
   badge: { label: string; tone: "neutral" | "accent" | "danger" } | null;
+  reduce: boolean;
   onSelect: () => void;
 }) {
   const Icon = item.icon;
+  const iconRef = useRef<AnimatedIconHandle>(null);
+
   return (
     <li>
       <Button
         variant="ghost"
         fullWidth
         aria-current={active ? "page" : undefined}
-        onPress={onSelect}
+        onHoverStart={() => !reduce && iconRef.current?.startAnimation()}
+        onHoverEnd={() => iconRef.current?.stopAnimation()}
+        onPress={() => {
+          if (!reduce) iconRef.current?.startAnimation();
+          onSelect();
+        }}
         className={cn(
           "h-11 justify-between rounded-2xl px-3 text-[14px] font-medium",
           active
@@ -778,7 +830,15 @@ function DrawerNavItem({
         )}
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <Icon className={cn("size-[18px] shrink-0", active ? "text-accent" : "text-muted")} aria-hidden />
+          <Icon
+            ref={iconRef}
+            size={18}
+            className={cn(
+              "flex shrink-0 items-center justify-center [&>svg]:m-0 [&>svg]:size-[18px]",
+              active ? "text-accent" : "text-muted",
+            )}
+            aria-hidden
+          />
           <span className="truncate">{item.label}</span>
         </span>
         {badge && (

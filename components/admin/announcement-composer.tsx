@@ -9,7 +9,7 @@ import {
 } from "@/lib/announcement";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import { MegaphoneIcon } from "@heroicons/react/24/outline";
+import { MegaphoneIcon } from "@heroicons-animated/react/megaphone";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type Dispatch, type SetStateAction } from "react";
 
@@ -440,7 +440,7 @@ export function AnnouncementComposer({
         {history.length === 0 ? (
           <AdminEmpty
             className="mt-3.5"
-            icon={<MegaphoneIcon className="size-5" aria-hidden />}
+            icon={<MegaphoneIcon size={20} className="flex items-center" aria-hidden />}
             title="No broadcasts sent yet"
             detail="Sent and scheduled announcements will appear here."
           />

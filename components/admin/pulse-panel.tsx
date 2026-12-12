@@ -19,12 +19,10 @@ import { chatClosed } from "@/lib/check-in";
 import { cn } from "@/lib/cn";
 import { TONE_DOT } from "@/lib/ports";
 import type { Arrivals } from "@/lib/visitor.server";
-import {
-  ChatBubbleLeftRightIcon,
-  ChevronRightIcon,
-  MegaphoneIcon,
-  SignalIcon,
-} from "@heroicons/react/24/outline";
+import { ChatBubbleLeftRightIcon } from "@heroicons-animated/react/chat-bubble-left-right";
+import { ChevronRightIcon } from "@heroicons-animated/react/chevron-right";
+import { MegaphoneIcon } from "@heroicons-animated/react/megaphone";
+import { SignalIcon } from "@heroicons-animated/react/signal";
 import { useMemo } from "react";
 
 function percent(share: number): string {
@@ -175,7 +173,7 @@ export function PulsePanel({
                   feed ? "bg-surface-strong text-foreground" : "bg-danger/12 text-danger",
                 )}
               >
-                <SignalIcon className="size-4" aria-hidden />
+                <SignalIcon size={16} className="flex items-center" aria-hidden />
               </span>
               <div>
                 <p className="text-[13px] font-semibold text-foreground">CBP wait feed</p>
@@ -239,7 +237,7 @@ export function PulsePanel({
                   flaggedChatCount > 0 ? "bg-danger/12 text-danger" : "bg-surface-strong text-foreground",
                 )}
               >
-                <ChatBubbleLeftRightIcon className="size-4" aria-hidden />
+                <ChatBubbleLeftRightIcon size={16} className="flex items-center" aria-hidden />
               </span>
               <div>
                 <p className="text-[13px] font-semibold text-foreground">Bridge chat</p>
@@ -268,7 +266,7 @@ export function PulsePanel({
               className="inline-flex shrink-0 items-center gap-1 font-medium text-accent hover:underline"
             >
               {flaggedChatCount > 0 ? "Review" : "Inspect"}
-              <ChevronRightIcon className="size-3.5" aria-hidden />
+              <ChevronRightIcon size={14} className="flex items-center" aria-hidden />
             </button>
           </div>
         </AdminSurface>
@@ -283,7 +281,7 @@ export function PulsePanel({
                   activeAnnouncement ? "bg-accent/12 text-accent" : "bg-surface-strong text-foreground",
                 )}
               >
-                <MegaphoneIcon className="size-4" aria-hidden />
+                <MegaphoneIcon size={16} className="flex items-center" aria-hidden />
               </span>
               <div className="min-w-0">
                 <p className="text-[13px] font-semibold text-foreground">In-app notice</p>
@@ -315,7 +313,7 @@ export function PulsePanel({
               className="inline-flex shrink-0 items-center gap-1 font-medium text-accent hover:underline"
             >
               {activeAnnouncement ? "Manage" : "Compose"}
-              <ChevronRightIcon className="size-3.5" aria-hidden />
+              <ChevronRightIcon size={14} className="flex items-center" aria-hidden />
             </button>
           </div>
         </AdminSurface>
@@ -342,13 +340,13 @@ export function PulsePanel({
                 className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-strong/60"
               >
                 Open map
-                <ChevronRightIcon className="size-3.5 text-muted" aria-hidden />
+                <ChevronRightIcon size={14} className="flex items-center text-muted" aria-hidden />
               </button>
             }
           >
             {!liveBorder || liveBorder.busiest.length === 0 ? (
               <AdminEmpty
-                icon={<SignalIcon className="size-5" aria-hidden />}
+                icon={<SignalIcon size={20} className="flex items-center" aria-hidden />}
                 title="No live wait readings available"
                 detail="Wait times appear here as soon as the CBP feed returns active ports."
               />
@@ -386,8 +384,9 @@ export function PulsePanel({
                             {port.waitMinutes} min
                           </span>
                           <ChevronRightIcon
+                            size={16}
                             aria-hidden
-                            className="size-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                            className="flex items-center text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                           />
                         </div>
                       </button>

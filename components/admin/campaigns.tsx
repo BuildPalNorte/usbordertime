@@ -11,7 +11,9 @@ import { campaignConversionRate } from "@/lib/admin-pulse";
 import { formatAgo } from "@/lib/admin-time";
 import { campaignPath, slugFromName, type Campaign } from "@/lib/campaign";
 import { haptic } from "@/lib/haptics";
-import { CheckIcon, ClipboardDocumentIcon, LinkIcon } from "@heroicons/react/24/outline";
+import { CheckIcon } from "@heroicons-animated/react/check";
+import { ClipboardDocumentIcon } from "@heroicons-animated/react/clipboard-document";
+import { LinkIcon } from "@heroicons-animated/react/link";
 import { useRef, useState } from "react";
 
 function plural(count: number, one: string, many: string): string {
@@ -139,7 +141,7 @@ export function Campaigns({ initial, now }: { initial: Campaign[]; now?: number 
 
         {campaigns.length === 0 ? (
           <AdminEmpty
-            icon={<LinkIcon className="size-5" aria-hidden />}
+            icon={<LinkIcon size={20} className="flex items-center" aria-hidden />}
             title="No campaigns yet"
             detail="Create your first campaign link above to attribute visits and sign-ups."
           />
@@ -185,12 +187,12 @@ export function Campaigns({ initial, now }: { initial: Campaign[]; now?: number 
                         >
                           {isCopied ? (
                             <>
-                              <CheckIcon className="size-3.5 text-accent" aria-hidden />
+                              <CheckIcon size={14} className="flex items-center text-accent" aria-hidden />
                               <span className="text-accent">Copied</span>
                             </>
                           ) : (
                             <>
-                              <ClipboardDocumentIcon className="size-3.5 text-muted" aria-hidden />
+                              <ClipboardDocumentIcon size={14} className="flex items-center text-muted" aria-hidden />
                               <span>Copy</span>
                             </>
                           )}

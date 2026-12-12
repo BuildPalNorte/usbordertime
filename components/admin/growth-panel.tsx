@@ -16,11 +16,9 @@ import { GrowthChart } from "@/components/admin/growth-chart";
 import type { GrowthDay, InviterRow, SourceRow } from "@/lib/admin-insights";
 import type { Campaign } from "@/lib/campaign";
 import type { Arrivals } from "@/lib/visitor.server";
-import {
-  ArrowTrendingUpIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowTrendingUpIcon } from "@heroicons-animated/react/arrow-trending-up";
+import { UserPlusIcon } from "@heroicons-animated/react/user-plus";
+import { UsersIcon } from "@heroicons-animated/react/users";
 import { useMemo, useState } from "react";
 
 function percent(share: number): string {
@@ -139,7 +137,7 @@ export function GrowthPanel({
           >
             {arrivals === null || arrivals.total === 0 ? (
               <AdminEmpty
-                icon={<ArrowTrendingUpIcon className="size-5" aria-hidden />}
+                icon={<ArrowTrendingUpIcon size={20} className="flex items-center" aria-hidden />}
                 title="No arrivals recorded yet"
                 detail="Unique browser arrivals appear here once visitors open the app."
               />
@@ -207,7 +205,7 @@ export function GrowthPanel({
         >
           {sources.length === 0 ? (
             <AdminEmpty
-              icon={<UsersIcon className="size-5" aria-hidden />}
+              icon={<UsersIcon size={20} className="flex items-center" aria-hidden />}
               title="No referral sources yet"
               detail="Answers appear here as new accounts complete the welcome prompt."
             />
@@ -257,7 +255,7 @@ export function GrowthPanel({
         >
           {inviters.length === 0 ? (
             <AdminEmpty
-              icon={<UserPlusIcon className="size-5" aria-hidden />}
+              icon={<UserPlusIcon size={20} className="flex items-center" aria-hidden />}
               title="No peer invites yet"
               detail="When a rider shares a crossing link and someone signs in, the inviter shows up here."
             />

@@ -39,23 +39,36 @@ import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
 import { TONE_DOT, toneForMinutes } from "@/lib/ports";
 import { USAGE_KINDS, USAGE_LABEL, type UsageKind } from "@/lib/usage";
+import { ArrowTopRightOnSquareIcon } from "@heroicons-animated/react/arrow-top-right-on-square";
+import { BellAlertIcon } from "@heroicons-animated/react/bell-alert";
+import { BookmarkIcon } from "@heroicons-animated/react/bookmark";
+import { CalendarDaysIcon } from "@heroicons-animated/react/calendar-days";
+import { ChatBubbleLeftRightIcon } from "@heroicons-animated/react/chat-bubble-left-right";
+import { ChevronRightIcon } from "@heroicons-animated/react/chevron-right";
+import { ClockIcon } from "@heroicons-animated/react/clock";
+import { FlagIcon } from "@heroicons-animated/react/flag";
+import { HandThumbUpIcon } from "@heroicons-animated/react/hand-thumb-up";
+import { MapPinIcon } from "@heroicons-animated/react/map-pin";
+import { PhotoIcon } from "@heroicons-animated/react/photo";
+import { SparklesIcon } from "@heroicons-animated/react/sparkles";
 import {
-  ArrowTopRightOnSquareIcon,
-  BellAlertIcon,
-  BookmarkIcon,
-  CalendarDaysIcon,
-  ChatBubbleLeftRightIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  FlagIcon,
-  HandThumbUpIcon,
-  MapPinIcon,
-  PhotoIcon,
-  SparklesIcon,
-} from "@heroicons/react/24/outline";
-import { useEffect, useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ForwardRefExoticComponent,
+  type HTMLAttributes,
+  type RefAttributes,
+} from "react";
 
-type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
+type AnimatedIconHandle = {
+  startAnimation: () => void;
+  stopAnimation: () => void;
+};
+
+type IconComponent = ForwardRefExoticComponent<
+  HTMLAttributes<HTMLDivElement> & { size?: number } & RefAttributes<AnimatedIconHandle>
+>;
 
 const USAGE_ICON: Record<UsageKind, IconComponent> = {
   visit: CalendarDaysIcon,
@@ -235,7 +248,7 @@ function CrossingsExplorer({
     >
       {crossings.length === 0 ? (
         <AdminEmpty
-          icon={<MapPinIcon className="size-5" aria-hidden />}
+          icon={<MapPinIcon size={20} className="flex items-center" aria-hidden />}
           title="No crossing activity yet"
           detail="Crossings appear here once riders save, watch, or open a bridge."
         />
@@ -303,9 +316,10 @@ function CrossingsExplorer({
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-start gap-2">
                             <ChevronRightIcon
+                              size={16}
                               aria-hidden
                               className={cn(
-                                "mt-0.5 size-4 shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+                                "mt-0.5 flex shrink-0 items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
                                 isOpen && "rotate-90 text-foreground",
                               )}
                             />
@@ -461,7 +475,7 @@ function FeatureUseCard({ usage }: { usage: AdminUsageTotals }) {
     >
       {usage.active === 0 ? (
         <AdminEmpty
-          icon={<SparklesIcon className="size-5" aria-hidden />}
+          icon={<SparklesIcon size={20} className="flex items-center" aria-hidden />}
           title="No feature activity yet"
           detail="Visits, questions, alerts, alarms, saves, and chat actions appear here once accounts use the app."
         />
@@ -476,7 +490,7 @@ function FeatureUseCard({ usage }: { usage: AdminUsageTotals }) {
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-strong text-muted">
-                        <Icon className="size-4" aria-hidden />
+                        <Icon size={16} className="flex items-center" aria-hidden />
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-[14px] font-medium text-foreground">{USAGE_LABEL[kind]}</p>
@@ -511,7 +525,7 @@ function FeatureUseCard({ usage }: { usage: AdminUsageTotals }) {
                     ordered.flaggedCount > 0 ? "bg-danger/12 text-danger" : "bg-surface-strong text-muted",
                   )}
                 >
-                  <FlagIcon className="size-4" aria-hidden />
+                  <FlagIcon size={16} className="flex items-center" aria-hidden />
                 </span>
                 <p className="truncate text-[14px] font-medium text-foreground">{USAGE_LABEL.flagged}</p>
               </div>
@@ -609,7 +623,7 @@ function SavedByCityCard({ cities }: { cities: AdminCities }) {
     >
       {cities.cities.length === 0 ? (
         <AdminEmpty
-          icon={<BookmarkIcon className="size-5" aria-hidden />}
+          icon={<BookmarkIcon size={20} className="flex items-center" aria-hidden />}
           title="No saved bridges yet"
           detail="Cities appear once accounts add crossings to their wallet."
         />
@@ -763,13 +777,13 @@ function ChatByBridgeCard({
     >
       {chat.length === 0 ? (
         <AdminEmpty
-          icon={<ChatBubbleLeftRightIcon className="size-5" aria-hidden />}
+          icon={<ChatBubbleLeftRightIcon size={20} className="flex items-center" aria-hidden />}
           title="No bridge chat messages yet"
           detail="Messages riders send from a crossing's check-in thread show up here."
         />
       ) : filtered.length === 0 ? (
         <AdminEmpty
-          icon={<ChatBubbleLeftRightIcon className="size-5" aria-hidden />}
+          icon={<ChatBubbleLeftRightIcon size={20} className="flex items-center" aria-hidden />}
           title="No messages in this filter"
           detail="Switch back to All to inspect every bridge thread."
         />
@@ -792,9 +806,10 @@ function ChatByBridgeCard({
                   >
                     <div className="flex min-w-0 items-start gap-2">
                       <ChevronRightIcon
+                        size={16}
                         aria-hidden
                         className={cn(
-                          "mt-0.5 size-4 shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+                          "mt-0.5 flex shrink-0 items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
                           isOpen && "rotate-90 text-foreground",
                         )}
                       />
@@ -858,19 +873,19 @@ function ChatByBridgeCard({
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               {message.hasPhoto && (
                                 <AdminBadge tone="accent">
-                                  <PhotoIcon className="size-3.5" aria-hidden />
+                                  <PhotoIcon size={14} className="flex items-center" aria-hidden />
                                   Photo attached
                                 </AdminBadge>
                               )}
                               {message.reactions > 0 && (
                                 <AdminBadge>
-                                  <HandThumbUpIcon className="size-3.5" aria-hidden />
+                                  <HandThumbUpIcon size={14} className="flex items-center" aria-hidden />
                                   {plural(message.reactions, "reaction", "reactions")}
                                 </AdminBadge>
                               )}
                               {message.reports > 0 && (
                                 <AdminBadge tone="danger">
-                                  <FlagIcon className="size-3.5" aria-hidden />
+                                  <FlagIcon size={14} className="flex items-center" aria-hidden />
                                   {plural(message.reports, "report", "reports")}
                                 </AdminBadge>
                               )}
@@ -928,7 +943,7 @@ function OpenedOftenCard({
     >
       {often.length === 0 ? (
         <AdminEmpty
-          icon={<BellAlertIcon className="size-5" aria-hidden />}
+          icon={<BellAlertIcon size={20} className="flex items-center" aria-hidden />}
           title="No unalerted frequent viewers"
           detail={`Everyone who checked a bridge ${OFTEN_OPENS}+ times already has an alert or alarm set.`}
         />

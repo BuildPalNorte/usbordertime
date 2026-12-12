@@ -22,13 +22,11 @@ import {
 import { NO_DIRECT_FEED } from "@/lib/camera-feeds";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import {
-  ArrowTopRightOnSquareIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  ClipboardDocumentIcon,
-  VideoCameraIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowTopRightOnSquareIcon } from "@heroicons-animated/react/arrow-top-right-on-square";
+import { CheckIcon } from "@heroicons-animated/react/check";
+import { ChevronRightIcon } from "@heroicons-animated/react/chevron-right";
+import { ClipboardDocumentIcon } from "@heroicons-animated/react/clipboard-document";
+import { VideoCameraIcon } from "@heroicons-animated/react/video-camera";
 import { useMemo, useRef, useState } from "react";
 
 const FEED_KIND_LABEL = { hls: "Live HLS", image: "Snapshot", embed: "Embed" } as const;
@@ -171,7 +169,7 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
       >
         {grouped.length === 0 ? (
           <AdminEmpty
-            icon={<VideoCameraIcon className="size-5" aria-hidden />}
+            icon={<VideoCameraIcon size={20} className="flex items-center" aria-hidden />}
             title="No cameras match those filters"
             detail="Clear your search or switch back to all borders and stream types."
           />
@@ -194,9 +192,10 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
                       className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
                       <ChevronRightIcon
+                        size={16}
                         aria-hidden
                         className={cn(
-                          "size-4 shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+                          "flex shrink-0 items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
                           isOpen && "rotate-90 text-foreground",
                         )}
                       />
@@ -223,7 +222,7 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
                         className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-background px-3 text-[12px] font-medium text-muted transition-colors hover:text-foreground"
                       >
                         <span>Provider</span>
-                        <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden />
+                        <ArrowTopRightOnSquareIcon size={14} className="flex items-center" aria-hidden />
                       </a>
                     )}
                   </div>
@@ -267,12 +266,12 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
                               >
                                 {copied ? (
                                   <>
-                                    <CheckIcon className="size-3.5 text-accent" aria-hidden />
+                                    <CheckIcon size={14} className="flex items-center text-accent" aria-hidden />
                                     <span className="text-accent">Copied</span>
                                   </>
                                 ) : (
                                   <>
-                                    <ClipboardDocumentIcon className="size-3.5 text-muted" aria-hidden />
+                                    <ClipboardDocumentIcon size={14} className="flex items-center text-muted" aria-hidden />
                                     <span>Copy URL</span>
                                   </>
                                 )}
@@ -303,9 +302,10 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
         >
           <div className="flex items-center gap-2.5">
             <ChevronRightIcon
+              size={16}
               aria-hidden
               className={cn(
-                "size-4 shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+                "flex shrink-0 items-center text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
                 unsupportedOpen && "rotate-90 text-foreground",
               )}
             />
@@ -338,7 +338,7 @@ export function CamerasPanel({ items }: { items: CameraDirectoryItem[] }) {
                   className="inline-flex h-8 w-fit shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-muted transition-colors hover:text-foreground"
                 >
                   <span>Source</span>
-                  <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden />
+                  <ArrowTopRightOnSquareIcon size={14} className="flex items-center" aria-hidden />
                 </a>
               </li>
             ))}
