@@ -1,3 +1,4 @@
+import { isAdminEmail } from "@/lib/admin.server";
 import { getBorderWaitTimes } from "@/lib/border-wait-times";
 import { isVisitorId, VISITOR_COOKIE } from "@/lib/analytics";
 import {
@@ -20,6 +21,7 @@ import {
   badRequest,
   NO_STORE,
   serverError,
+  sessionUser,
   sessionUserId,
   unauthorized,
 } from "@/lib/session.server";
@@ -65,8 +67,10 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   if (chatClosed()) return Response.json({ error: "closed" }, { status: 403, headers: NO_STORE });
-  const userId = await sessionUserId();
-  if (!userId) return unauthorized();
+  const user = await sessionUser();
+  if (!user) return unauthorized();
+  const userId = user.id;
+  const admin = isAdminEmail(user.email);
 
   const length = Number(request.headers.get("content-length"));
   if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
@@ -83,7 +87,9 @@ export async function POST(request: Request) {
   const portNumber = form.get("port");
   const point = geoPointFrom(Number(form.get("lat")), Number(form.get("lng")));
   const accuracy = Number(form.get("accuracy"));
-  if (typeof portNumber !== "string" || !point) return badRequest("Expected a port and a position.");
+  if (typeof portNumber !== "string" || (!admin && !point)) {
+    return badRequest("Expected a port and a position.");
+  }
 
   const file = form.get("photo");
   let photo: Uint8Array | null = null;
@@ -130,9 +136,13 @@ export async function POST(request: Request) {
     const port = snapshot.ports.find((item) => item.portNumber === portNumber);
     if (!port) return badRequest("Unknown crossing.");
 
-    const presence = checkPresence(port, point, accuracy);
-    if (!presence.ok) {
-      return Response.json({ error: presence.reason }, { status: 403, headers: NO_STORE });
+    let milesAway = 0;
+    if (!admin) {
+      const presence = checkPresence(port, point!, accuracy);
+      if (!presence.ok) {
+        return Response.json({ error: presence.reason }, { status: 403, headers: NO_STORE });
+      }
+      milesAway = presence.miles;
     }
 
     const { id, reply } = await saveCheckIn({
@@ -140,7 +150,7 @@ export async function POST(request: Request) {
       portNumber,
       message,
       photo,
-      milesAway: presence.miles,
+      milesAway,
       replyTo,
     });
     // The count is kept apart from the post, which stops showing when the chat resets at 4am.

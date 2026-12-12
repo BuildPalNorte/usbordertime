@@ -72,6 +72,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useSignedIn } from "./account-context";
+import { useAdminAccess } from "./admin-access";
 import { prepareJpeg } from "./check-in-photo";
 import { ChatUnreadPill } from "./chat-unread-pill";
 import { HapticPad } from "./haptic-pad";
@@ -212,6 +213,7 @@ function CheckInSheet({
   const { copy } = useLocale();
   const reduce = useReducedMotion();
   const signedIn = useSignedIn();
+  const isAdmin = useAdminAccess();
   const queryClient = useQueryClient();
   const titleId = useId();
   const noteId = useId();
@@ -503,37 +505,44 @@ function CheckInSheet({
     };
 
     void enqueue(async () => {
-      // One position read carries a short conversation. The server still checks every post.
-      let current = fix.current;
-      if (!current || Date.now() - current.at > POSITION_REUSE_MS) {
-        setStage("locating");
-        const position = await readPosition();
-        setStage("idle");
-        if (typeof position === "string") {
-          fail({ kind: position === "failed" ? "imprecise" : position });
+      let current: Fix | null = null;
+      let miles: number | undefined;
+      if (!isAdmin) {
+        // One position read carries a short conversation. The server still checks every post.
+        current = fix.current;
+        if (!current || Date.now() - current.at > POSITION_REUSE_MS) {
+          setStage("locating");
+          const position = await readPosition();
+          setStage("idle");
+          if (typeof position === "string") {
+            fail({ kind: position === "failed" ? "imprecise" : position });
+            return;
+          }
+          current = {
+            point: { lat: position.coords.latitude, lng: position.coords.longitude },
+            accuracy: position.coords.accuracy,
+            at: Date.now(),
+          };
+        }
+
+        // The same check the server runs. A rider who is plainly elsewhere hears it before uploading a photo.
+        const presence = checkPresence(port, current.point, current.accuracy);
+        if (!presence.ok) {
+          fix.current = null;
+          fail({ kind: presence.reason, miles: presence.reason === "far" ? presence.miles : undefined });
           return;
         }
-        current = {
-          point: { lat: position.coords.latitude, lng: position.coords.longitude },
-          accuracy: position.coords.accuracy,
-          at: Date.now(),
-        };
+        fix.current = current;
+        miles = presence.miles;
       }
-
-      // The same check the server runs. A rider who is plainly elsewhere hears it before uploading a photo.
-      const presence = checkPresence(port, current.point, current.accuracy);
-      if (!presence.ok) {
-        fix.current = null;
-        fail({ kind: presence.reason, miles: presence.reason === "far" ? presence.miles : undefined });
-        return;
-      }
-      fix.current = current;
 
       const form = new FormData();
       form.set("port", port.portNumber);
-      form.set("lat", String(current.point.lat));
-      form.set("lng", String(current.point.lng));
-      form.set("accuracy", String(current.accuracy));
+      if (current) {
+        form.set("lat", String(current.point.lat));
+        form.set("lng", String(current.point.lng));
+        form.set("accuracy", String(current.accuracy));
+      }
       if (text) form.set("message", text);
       if (sent) form.set("photo", sent.blob, "check-in.jpg");
       if (answering) form.set("replyTo", answering.id);
@@ -560,7 +569,7 @@ function CheckInSheet({
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
         fix.current = null;
         if (response.status === 401) fail({ kind: "signin" });
-        else if (response.status === 403 && body?.error === "far") fail({ kind: "far", miles: presence.miles });
+        else if (response.status === 403 && body?.error === "far") fail({ kind: "far", miles });
         else if (response.status === 403 && (body?.error === "imprecise" || body?.error === "unknown"))
           fail({ kind: body.error });
         else if (body?.error === "photo") fail({ kind: "photo" });
