@@ -19,9 +19,9 @@ export function SignOutButton() {
           await signOutAndReload();
         })();
       }}
-      className="inline-flex min-h-11 items-center text-[15px] font-medium text-muted disabled:opacity-50"
+      className="inline-flex min-h-9 items-center rounded-full px-2 text-[13px] font-medium text-muted transition-colors hover:text-foreground active:text-foreground disabled:opacity-50"
     >
-      Sign out
+      {busy ? "Signing out..." : "Sign out"}
     </button>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminSegmentedControl } from "@/components/admin/admin-controls";
+import { AdminSurface } from "@/components/admin/admin-primitives";
 import { centralDay, formatDay } from "@/lib/admin-time";
 import {
   matchingOpenRange,
@@ -7,7 +9,7 @@ import {
   openRangeIssue,
   parseAppOpens,
   recentOpenRange,
-  type AppOpens,
+  type AppOpens as AppOpensData,
   type OpenRangeId,
 } from "@/lib/app-opens";
 import { cn } from "@/lib/cn";
@@ -19,18 +21,17 @@ function countLabel(count: number, one: string, many: string): string {
 }
 
 /**
- * Unique accounts and every app open in a Central-time span. The page starts on the last 7 days.
- * Changing the span reads that window from the server, because a person who came on two days is
- * one account for the whole span.
+ * Unique accounts and every app open in a Central-time span. Starts on the last 7 days.
+ * Changing the span reads that window from the server so unique accounts are deduplicated across the whole range.
  */
-export function AppOpens({ initial, now }: { initial: AppOpens | null; now: number }) {
+export function AppOpens({ initial, now }: { initial: AppOpensData | null; now: number }) {
   const today = centralDay(new Date(now));
   const fallback = recentOpenRange(today, 7);
   const [from, setFrom] = useState(initial?.from ?? fallback.from);
   const [to, setTo] = useState(initial?.to ?? fallback.to);
-  const [report, setReport] = useState<AppOpens | null>(initial);
+  const [report, setReport] = useState<AppOpensData | null>(initial);
   const [status, setStatus] = useState<"ready" | "loading" | "error">(initial ? "ready" : "error");
-  const [notice, setNotice] = useState<string | null>(initial ? null : "Could not read uses for that time.");
+  const [notice, setNotice] = useState<string | null>(initial ? null : "Could not read app opens for that span.");
   const [picked, setPicked] = useState<number | null>(null);
   const request = useRef(0);
   const plot = useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
       if (id !== request.current) return;
       if (!response.ok || !parsed) {
         setStatus("error");
-        setNotice("Could not read uses for that time.");
+        setNotice("Could not read app opens for that span.");
         return;
       }
       setReport(parsed);
@@ -62,14 +63,15 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
     } catch {
       if (id !== request.current) return;
       setStatus("error");
-      setNotice("Could not read uses for that time.");
+      setNotice("Could not read app opens for that span.");
     }
   }
 
-  function choose(id: OpenRangeId, days: number) {
+  function choose(id: OpenRangeId) {
+    const match = OPEN_RANGES.find((entry) => entry.id === id);
+    if (!match) return;
     if (id === selected) return;
-    haptic("selection");
-    const next = recentOpenRange(today, days);
+    const next = recentOpenRange(today, match.days);
     setFrom(next.from);
     setTo(next.to);
     void load(next.from, next.to);
@@ -120,84 +122,96 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
     : `${formatDay(from, now)} to ${to === today ? "today" : formatDay(to, now)}`;
 
   return (
-    <div className="rounded-3xl border border-line bg-surface px-4 py-4" aria-busy={status === "loading"}>
-      <div role="radiogroup" aria-label="Use range" className="flex gap-1 rounded-full bg-surface-strong p-1">
-        {OPEN_RANGES.map((option) => {
-          const on = option.id === selected;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => choose(option.id, option.days)}
-              className={cn(
-                "inline-flex h-9 min-w-0 flex-1 items-center justify-center rounded-full text-[13px] font-medium transition-colors duration-150",
-                on ? "bg-surface text-foreground shadow-sm" : "text-muted active:text-foreground",
-              )}
-            >
-              {option.label}
-            </button>
-          );
-        })}
+    <AdminSurface className="p-4 sm:p-5" aria-busy={status === "loading"}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <AdminSegmentedControl
+          label="App opens range"
+          size="sm"
+          value={selected ?? "7"}
+          onChange={choose}
+          options={OPEN_RANGES.map((option) => ({ id: option.id, label: option.label }))}
+        />
+
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <label className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 text-[11px] font-medium text-muted">From</span>
+            <input
+              type="date"
+              value={from}
+              max={to || today}
+              onChange={(event) => edit(event.target.value, to)}
+              className="h-9 w-full min-w-0 rounded-xl border border-line bg-background px-2.5 text-[13px] text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25 sm:w-auto"
+            />
+          </label>
+          <label className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 text-[11px] font-medium text-muted">To</span>
+            <input
+              type="date"
+              value={to}
+              min={from}
+              max={today}
+              onChange={(event) => edit(from, event.target.value)}
+              className="h-9 w-full min-w-0 rounded-xl border border-line bg-background px-2.5 text-[13px] text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25 sm:w-auto"
+            />
+          </label>
+        </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <label className="block min-w-0">
-          <span className="text-[12px] font-medium text-muted">From</span>
-          <input
-            type="date"
-            value={from}
-            max={to || today}
-            onChange={(event) => edit(event.target.value, to)}
-            className="mt-1 block h-12 w-full min-w-0 rounded-2xl bg-background px-3 text-[16px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
-          />
-        </label>
-        <label className="block min-w-0">
-          <span className="text-[12px] font-medium text-muted">To</span>
-          <input
-            type="date"
-            value={to}
-            min={from}
-            max={today}
-            onChange={(event) => edit(from, event.target.value)}
-            className="mt-1 block h-12 w-full min-w-0 rounded-2xl bg-background px-3 text-[16px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
-          />
-        </label>
-      </div>
+      <div
+        className={cn("mt-5 transition-opacity duration-150", status === "loading" && "opacity-50")}
+        aria-live="polite"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-[12px] font-medium text-muted">{chosen ? `Selected day: ${rangeLabel}` : rangeLabel}</p>
+          <div className="flex items-center gap-3.5 text-[12px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-foreground" aria-hidden />
+              Accounts
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-accent" aria-hidden />
+              Guests
+            </span>
+          </div>
+        </div>
 
-      <div className={cn("mt-4 transition-opacity duration-150", status === "loading" && "opacity-50")} aria-live="polite">
-        <p className="text-[13px] text-muted">{chosen ? "That day" : rangeLabel}</p>
-        <div className="mt-2 flex flex-wrap items-end gap-x-8 gap-y-3">
+        <div className="mt-2.5 grid grid-cols-3 gap-3 sm:max-w-lg">
           <div>
-            <p className="text-[44px] leading-none font-bold tracking-[-0.04em] tabular-nums">
+            <p className="text-[32px] leading-none font-bold tracking-[-0.04em] text-foreground tabular-nums sm:text-[38px]">
               {opens.toLocaleString("en-US")}
             </p>
-            <p className="mt-1 text-[13px] font-medium text-foreground">
+            <p className="mt-1 text-[12px] font-medium text-muted">
               {opens === 1 ? "Time opened" : "Times opened"}
             </p>
           </div>
           <div>
-            <p className="text-[22px] leading-none font-semibold tracking-[-0.03em] text-muted tabular-nums">
+            <p className="text-[24px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums sm:text-[28px]">
               {people.toLocaleString("en-US")}
             </p>
-            <p className="mt-1 text-[13px] text-muted">{people === 1 ? "Unique account" : "Unique accounts"}</p>
+            <p className="mt-1 text-[12px] text-muted">{people === 1 ? "Unique account" : "Unique accounts"}</p>
           </div>
           <div>
-            <p className="text-[22px] leading-none font-semibold tracking-[-0.03em] text-accent tabular-nums">
+            <p className="text-[24px] leading-none font-bold tracking-[-0.03em] text-accent tabular-nums sm:text-[28px]">
               {guestPeople.toLocaleString("en-US")}
             </p>
-            <p className="mt-1 text-[13px] text-muted">{guestPeople === 1 ? "Unique guest" : "Unique guests"}</p>
+            <p className="mt-1 text-[12px] text-muted">{guestPeople === 1 ? "Unique guest" : "Unique guests"}</p>
           </div>
         </div>
+
         {accountOpens + guestOpens > 0 && (
-          <p className="mt-2 text-[13px] text-muted tabular-nums">
-            {accountOpens.toLocaleString("en-US")} by accounts, {guestOpens.toLocaleString("en-US")} by guests
+          <p className="mt-2 text-[12px] text-muted tabular-nums">
+            {accountOpens.toLocaleString("en-US")} opens by accounts, {guestOpens.toLocaleString("en-US")} by guests
           </p>
         )}
-        {report && report.people === 0 && report.opens === 0 && (report.guestOpens ?? 0) === 0 && !chosen && status !== "loading" && (
-          <p className="mt-3 text-[13px] text-muted">No one opened the app in this time.</p>
-        )}
+
+        {report &&
+          report.people === 0 &&
+          report.opens === 0 &&
+          (report.guestOpens ?? 0) === 0 &&
+          !chosen &&
+          status !== "loading" && (
+            <p className="mt-3 text-[13px] text-muted">No opens recorded in this date range.</p>
+          )}
       </div>
 
       {notice && (
@@ -217,19 +231,19 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
 
       {length > 1 && (report?.opens ?? 0) + (report?.guestOpens ?? 0) > 0 && (
         <>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-5 flex gap-3">
             <div
-              className="flex w-6 shrink-0 flex-col justify-between pb-px text-right text-[11px] text-muted tabular-nums"
+              className="flex w-7 shrink-0 flex-col justify-between pb-px text-right text-[11px] text-muted tabular-nums"
               aria-hidden
             >
-              <span>{peak}</span>
+              <span>{peak.toLocaleString("en-US")}</span>
               <span>0</span>
             </div>
             <div
               ref={plot}
               role="group"
               tabIndex={0}
-              aria-label={`Opens per day, ${countLabel(report?.opens ?? 0, "open", "opens")} from ${countLabel(report?.people ?? 0, "account", "accounts")}. Use the arrow keys to read each day.`}
+              aria-label={`Opens per day, ${countLabel(report?.opens ?? 0, "open", "opens")} from ${countLabel(report?.people ?? 0, "account", "accounts")}. Press or use arrow keys to inspect each day.`}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 at(event);
@@ -241,11 +255,12 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
               onKeyDown={onKey}
               onBlur={() => setPicked(null)}
               className={cn(
-                "relative flex h-28 min-w-0 flex-1 touch-pan-y items-end rounded-md border-b border-line outline-none focus-visible:ring-2 focus-visible:ring-foreground/40",
+                "relative flex h-32 min-w-0 flex-1 touch-pan-y items-end rounded-lg border-b border-line outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                 gap,
               )}
             >
               <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-line" />
+              <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-line/60" />
               {days.map((entry, position) => {
                 const guest = entry.guestOpens ?? 0;
                 const combined = entry.opens + guest;
@@ -253,8 +268,8 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
                   <span
                     key={entry.day}
                     className={cn(
-                      "relative flex h-full min-w-0 flex-1 flex-col justify-end",
-                      index !== null && index !== position && "opacity-30",
+                      "relative flex h-full min-w-0 flex-1 flex-col justify-end transition-opacity duration-100",
+                      index !== null && index !== position && "opacity-25",
                     )}
                   >
                     {combined === 0 ? (
@@ -280,13 +295,15 @@ export function AppOpens({ initial, now }: { initial: AppOpens | null; now: numb
               })}
             </div>
           </div>
-          <div className="mt-2 flex justify-between pl-9 text-[12px] text-muted" aria-hidden>
+          <div className="mt-2 flex justify-between pl-10 text-[11px] text-muted" aria-hidden>
             {ticks.map((position, slot) => (
-              <span key={slot}>{position === length - 1 && to === today ? "Today" : formatDay(days[position]?.day ?? "", now)}</span>
+              <span key={slot}>
+                {position === length - 1 && to === today ? "Today" : formatDay(days[position]?.day ?? "", now)}
+              </span>
             ))}
           </div>
         </>
       )}
-    </div>
+    </AdminSurface>
   );
 }

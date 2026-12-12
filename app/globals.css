@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@heroui/react/styles";
 
 /*
   One palette, two themes. data-theme is the scheme on screen.
@@ -17,7 +18,16 @@
   --line: rgb(15 17 21 / 0.09);
   --accent: #2b64f0;
   --accent-ink: #ffffff;
+  --accent-foreground: #ffffff;
   --danger: #c4283a;
+  --danger-foreground: #ffffff;
+  --overlay: #ffffff;
+  --overlay-foreground: #0f1115;
+  --default: #e6e8ed;
+  --default-foreground: #0f1115;
+  --border: rgb(15 17 21 / 0.09);
+  --separator: rgb(15 17 21 / 0.09);
+  --backdrop: rgb(15 17 21 / 0.42);
   --glass-highlight: rgb(255 255 255 / 0.7);
   /* Room under the Ask composer on a phone: the tab bar, plus a small gap. Sticky bottom: 0 sits on this padding. */
   --tab-clearance: calc(4.5rem + max(1rem, env(safe-area-inset-bottom, 0px)));
@@ -40,7 +50,16 @@
   --line: rgb(255 255 255 / 0.08);
   --accent: #7ba3ff;
   --accent-ink: #081330;
+  --accent-foreground: #081330;
   --danger: #ff8493;
+  --danger-foreground: #1a0609;
+  --overlay: #14161c;
+  --overlay-foreground: #f1f2f4;
+  --default: #1f222a;
+  --default-foreground: #f1f2f4;
+  --border: rgb(255 255 255 / 0.08);
+  --separator: rgb(255 255 255 / 0.08);
+  --backdrop: rgb(0 0 0 / 0.62);
   --glass-highlight: rgb(255 255 255 / 0.12);
 }
 
@@ -57,7 +76,16 @@
     --line: rgb(255 255 255 / 0.08);
     --accent: #7ba3ff;
     --accent-ink: #081330;
+    --accent-foreground: #081330;
     --danger: #ff8493;
+    --danger-foreground: #1a0609;
+    --overlay: #14161c;
+    --overlay-foreground: #f1f2f4;
+    --default: #1f222a;
+    --default-foreground: #f1f2f4;
+    --border: rgb(255 255 255 / 0.08);
+    --separator: rgb(255 255 255 / 0.08);
+    --backdrop: rgb(0 0 0 / 0.62);
     --glass-highlight: rgb(255 255 255 / 0.12);
   }
 }
@@ -1038,5 +1066,84 @@ input[inputmode="decimal"]:focus-visible {
   }
   .admin-map-bubble:hover {
     transform: none;
+  }
+}
+
+/*
+  Admin mobile HeroUI Drawer: clean symmetric slide-in and slide-out using Apple's sheet curve.
+  Overrides HeroUI 3.2.6's broken dialog enter rule (which snapped before paint) so opening is the
+  exact reverse of dismissing, while keeping exit on the dialog so drag-to-dismiss compounds cleanly.
+*/
+.admin-drawer-backdrop {
+  background: color-mix(in srgb, #05070c 42%, transparent);
+  transition: opacity 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme="dark"] .admin-drawer-backdrop {
+  background: color-mix(in srgb, #000000 58%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .admin-drawer-backdrop {
+    background: color-mix(in srgb, #000000 58%, transparent);
+  }
+}
+
+.admin-drawer-backdrop[data-exiting="true"] {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.admin-drawer-content.drawer__content--left[data-entering="true"] {
+  animation: admin-drawer-slide-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.admin-drawer-content.drawer__content--left[data-entering="true"] .admin-drawer-dialog {
+  translate: 0 0;
+}
+
+@keyframes admin-drawer-slide-in {
+  from {
+    translate: calc(-1 * min(86vw, 20rem) - 1rem) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+.admin-drawer-dialog {
+  --drawer-enter-duration: 320ms;
+  --drawer-exit-duration: 260ms;
+  --drawer-enter-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --drawer-exit-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  transition: translate var(--drawer-exit-duration) var(--drawer-exit-ease);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 28px 70px -18px rgb(10 14 28 / 0.45);
+}
+
+.admin-drawer-content.drawer__content--left[data-exiting="true"] .admin-drawer-dialog {
+  translate: calc(-100% - 1rem) 0;
+}
+
+:root[data-perf="low"] .admin-drawer-dialog {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-drawer-backdrop {
+    transition: opacity 160ms ease-out;
+  }
+  .admin-drawer-content.drawer__content--left[data-entering="true"] {
+    animation: fade-only 160ms ease-out both;
+  }
+  .admin-drawer-dialog {
+    transition: opacity 160ms ease-out;
+  }
+  .admin-drawer-content.drawer__content--left[data-exiting="true"] .admin-drawer-dialog {
+    opacity: 0;
+    translate: 0 0;
   }
 }

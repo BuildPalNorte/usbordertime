@@ -6,6 +6,18 @@ import {
   type AdminMapData,
   type AdminMapOrigin,
 } from "@/lib/admin-map";
+import type {
+  AdminChatBridge,
+  AdminCities,
+  AdminCity,
+  AdminCrossing,
+  AdminUsageTotals,
+} from "@/lib/admin-usage";
+import {
+  summarizeLiveBorder,
+  type CameraDirectoryItem,
+  type LiveBorderSummary,
+} from "@/lib/admin-pulse";
 import { listAnnouncements } from "@/lib/announcement.server";
 import type { Announcement } from "@/lib/announcement";
 import { listCampaigns } from "@/lib/campaign.server";
@@ -84,52 +96,7 @@ export type AdminFeedGroup = {
   feeds: AdminFeed[];
 };
 
-export type AdminUsageTotals = { active: number; byKind: Record<UsageKind, number> };
-
-/** Where saved bridges are, one row per city. `accounts` are distinct people, `saved` is every bridge they kept. */
-export type AdminCity = {
-  city: string;
-  region: "Mexican border" | "Canadian border";
-  accounts: number;
-  saved: number;
-};
-
-export type AdminCities = {
-  /** Accounts with at least one saved bridge, and how many bridges that is in all. */
-  accounts: number;
-  saved: number;
-  /** Saved bridges whose crossing the feed no longer lists, so they have no city. */
-  unplaced: number;
-  regions: { region: AdminCity["region"]; accounts: number; saved: number }[];
-  cities: AdminCity[];
-};
-
-/** A crossing with who is watching it, joined with what the feed says right now. */
-export type AdminCrossing = {
-  portNumber: string;
-  label: string;
-  saved: number;
-  alerts: number;
-  alarms: number;
-  people: number;
-  viewers: number;
-  opens: number;
-  /** Guests who opened this crossing's details, and how many times. */
-  guestViewers: number;
-  guestOpens: number;
-  /** Current wait in minutes for the crossing's main lane, or null when the feed has none. */
-  waitMinutes: number | null;
-};
-
-/** Chat messages grouped by the crossing they were sent at, busiest first. */
-export type AdminChatBridge = {
-  portNumber: string;
-  label: string;
-  total: number;
-  riders: number;
-  lastAt: string;
-  messages: AdminChatMessage[];
-};
+export type { AdminChatBridge, AdminCities, AdminCity, AdminCrossing, AdminUsageTotals };
 
 export type AdminData = {
   insights: Insights;
@@ -140,7 +107,12 @@ export type AdminData = {
   cities: AdminCities;
   cameras: AdminCamera[];
   feedGroups: AdminFeedGroup[];
+  cameraDirectory: CameraDirectoryItem[];
   feed: { fetchedAt: string; ports: number } | null;
+  liveBorder: LiveBorderSummary | null;
+  deviceCount: number;
+  alertSummary: { total: number; below: number };
+  scheduleSummary: { total: number; enabled: number };
   announcements: Announcement[];
   /** Campaign links and how many accounts and browsers each one brought. */
   campaigns: Campaign[];
@@ -394,6 +366,11 @@ async function readDashboard(): Promise<AdminData> {
   const scheduleOn = asCount(schedules.enabled);
 
   const chat = chatByBridge(chatRows, labelOf);
+  const crossings = crossingRows(insights.crossings, guestViews, byNumber);
+  const resolvedCameras = camerasFrom(cameras);
+  const resolvedFeedGroups = feedGroupsFrom(feeds);
+  const cameraDirectory = buildCameraDirectory(resolvedCameras, resolvedFeedGroups);
+  const liveBorder = feed ? summarizeLiveBorder(feed.ports, crossings, chat) : null;
   const campaignNames = Object.fromEntries(campaigns.map((campaign) => [campaign.slug, campaign.name]));
   const map = buildAdminMap({
     insights,
@@ -407,7 +384,7 @@ async function readDashboard(): Promise<AdminData> {
 
   return {
     insights,
-    crossings: crossingRows(insights.crossings, guestViews, byNumber),
+    crossings,
     stats: [
       { label: "Accounts", value: accounts, detail: "Profiles" },
       ...(arrivals
@@ -437,9 +414,14 @@ async function readDashboard(): Promise<AdminData> {
       byNumber,
     ),
     accountTotal: accounts,
-    cameras: camerasFrom(cameras),
-    feedGroups: feedGroupsFrom(feeds),
+    cameras: resolvedCameras,
+    feedGroups: resolvedFeedGroups,
+    cameraDirectory,
     feed: feed ? { fetchedAt: feed.fetchedAt, ports: feed.ports.length } : null,
+    liveBorder,
+    deviceCount: devices,
+    alertSummary: { total: alertCount, below },
+    scheduleSummary: { total: scheduleTotal, enabled: scheduleOn },
     announcements,
     campaigns,
     arrivals,
@@ -811,6 +793,43 @@ function feedGroupsFrom(rows: { id: string; src: string }[]): AdminFeedGroup[] {
       })),
     },
   ];
+}
+
+function buildCameraDirectory(cameras: AdminCamera[], feedGroups: AdminFeedGroup[]): CameraDirectoryItem[] {
+  const groupMeta = new Map(FEED_GROUPS.map((group) => [group.id, group]));
+  const items: CameraDirectoryItem[] = cameras.map((camera) => ({
+    id: `brownsville:${camera.alias}`,
+    label: camera.name,
+    groupId: "brownsville",
+    groupName: "Brownsville (Nuevo & Viejo)",
+    border: "Mexico",
+    provider: "Comtodo",
+    pageUrl: "https://comtodo.com/",
+    kind: "hls",
+    src: camera.src,
+    source: camera.source,
+  }));
+
+  for (const group of feedGroups) {
+    const meta = groupMeta.get(group.id);
+    for (const feed of group.feeds) {
+      const feedMeta = meta?.feeds.find((entry) => entry.id === feed.id);
+      items.push({
+        id: feed.id,
+        label: feed.label,
+        groupId: group.id,
+        groupName: group.name,
+        border: meta?.border ?? "Other",
+        provider: feedMeta?.provider ?? meta?.provider ?? "Database",
+        pageUrl: feedMeta?.page ?? meta?.source ?? null,
+        kind: feed.kind,
+        src: feed.src,
+        source: feed.source,
+      });
+    }
+  }
+
+  return items;
 }
 
 function jsonList(value: unknown): unknown[] {

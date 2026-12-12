@@ -1,27 +1,28 @@
 "use client";
 
-import { formatDay } from "@/lib/admin-time";
+import { AdminSegmentedControl } from "@/components/admin/admin-controls";
+import { AdminBadge, AdminSurface } from "@/components/admin/admin-primitives";
 import type { GrowthDay } from "@/lib/admin-insights";
+import { formatDay } from "@/lib/admin-time";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-const RANGES = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
+const RANGE_OPTIONS = [
+  { id: "7", label: "7 days" },
+  { id: "30", label: "30 days" },
+  { id: "90", label: "90 days" },
 ] as const;
 
-type Range = (typeof RANGES)[number]["days"];
+type RangeKey = (typeof RANGE_OPTIONS)[number]["id"];
 
 function sum(days: GrowthDay[], key: "count" | "guests"): number {
   return days.reduce((total, entry) => total + entry[key], 0);
 }
 
 /**
- * New accounts and new guests per day, stacked. Accounts are the dark segment, guests the accent
- * one. Pick a range, then press or drag across the bars to read any single day.
- * `before` and `guestsBefore` are how many existed ahead of the first day passed in.
+ * New accounts and new guests per day, stacked. Accounts are the dark segment, guests the accent one.
+ * Press or drag across the bars to read any single day with running totals.
  */
 export function GrowthChart({
   days,
@@ -34,10 +35,11 @@ export function GrowthChart({
   guestsBefore: number;
   now: number;
 }) {
-  const [range, setRange] = useState<Range>(30);
+  const [rangeKey, setRangeKey] = useState<RangeKey>("30");
   const [picked, setPicked] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
 
+  const range = Number(rangeKey);
   const length = Math.min(range, days.length);
   const visible = days.slice(days.length - length);
   const earlier = days.slice(Math.max(0, days.length - length * 2), days.length - length);
@@ -50,7 +52,6 @@ export function GrowthChart({
   const index = picked !== null && picked < visible.length ? picked : null;
   const chosen = index === null ? null : visible[index];
 
-  // People who existed when the visible window began, plus everyone who arrived up to a given day.
   const hidden = days.slice(0, days.length - length);
   const accountBaseline = before + sum(hidden, "count");
   const guestBaseline = guestsBefore + sum(hidden, "guests");
@@ -81,90 +82,80 @@ export function GrowthChart({
   const ticks = [0, Math.floor((length - 1) / 2), length - 1];
 
   return (
-    <div className="rounded-3xl border border-line bg-surface px-4 py-4">
-      <div role="radiogroup" aria-label="Growth range" className="flex gap-1 rounded-full bg-surface-strong p-1">
-        {RANGES.map((option) => {
-          const selected = option.days === range;
-          return (
-            <button
-              key={option.days}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={option.days > days.length}
-              onClick={() => {
-                if (selected) return;
-                haptic("selection");
-                setPicked(null);
-                setRange(option.days);
-              }}
-              className={cn(
-                "inline-flex h-9 min-w-0 flex-1 items-center justify-center rounded-full text-[13px] font-medium transition-colors duration-150",
-                selected ? "bg-surface text-foreground shadow-sm" : "text-muted active:text-foreground",
-              )}
-            >
-              {option.label}
-            </button>
-          );
-        })}
+    <AdminSurface className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AdminSegmentedControl
+          label="Growth range"
+          size="sm"
+          value={rangeKey}
+          onChange={(next) => {
+            setPicked(null);
+            setRangeKey(next);
+          }}
+          options={RANGE_OPTIONS.filter((opt) => Number(opt.id) <= days.length)}
+        />
+        <div className="flex items-center gap-3.5 text-[12px] text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-foreground" aria-hidden />
+            Accounts
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-accent" aria-hidden />
+            Guests
+          </span>
+        </div>
       </div>
 
-      <div className="mt-4 min-h-[4.75rem]" aria-live="polite">
+      <div className="mt-4 min-h-[4.5rem]" aria-live="polite">
         {chosen ? (
           <>
-            <p className="text-[13px] text-muted">{formatDay(chosen.day, now)}</p>
-            <p className="mt-1 text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums">
+            <p className="text-[12px] font-medium text-muted">{formatDay(chosen.day, now)}</p>
+            <p className="mt-1 text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums">
               {(chosen.count + chosen.guests).toLocaleString("en-US")}
             </p>
-            <p className="mt-1.5 text-[13px] text-muted tabular-nums">
+            <p className="mt-1.5 text-[12px] text-muted tabular-nums">
               {chosen.count.toLocaleString("en-US")} accounts, {chosen.guests.toLocaleString("en-US")} guests
-              <span className="mx-1.5">·</span>
-              {runningAccounts(index!).toLocaleString("en-US")} accounts and {runningGuests(index!).toLocaleString("en-US")} guests in total
+              {" | "}
+              {runningAccounts(index!).toLocaleString("en-US")} total accounts, {runningGuests(index!).toLocaleString("en-US")} total guests
             </p>
           </>
         ) : (
           <>
-            <p className="text-[13px] text-muted">
+            <p className="text-[12px] font-medium text-muted">
               New people, {formatDay(visible[0]?.day ?? "", now)} to today
             </p>
-            <p className="mt-1 text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-              {total.toLocaleString("en-US")}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+              <p className="text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums">
+                {total.toLocaleString("en-US")}
+              </p>
               {change !== null && (
-                <span className="ml-2 text-[15px] font-medium tracking-normal text-muted">
+                <AdminBadge tone={change > 0 ? "accent" : change < 0 ? "danger" : "default"}>
                   {change === 0
-                    ? "same as before"
-                    : `${change > 0 ? "up" : "down"} ${Math.abs(change).toLocaleString("en-US")} from the ${length} days before`}
-                </span>
+                    ? "Flat vs prior period"
+                    : `${change > 0 ? "+" : "-"}${Math.abs(change).toLocaleString("en-US")} vs prior ${length}d`}
+                </AdminBadge>
               )}
-            </p>
-            <p className="mt-1.5 text-[13px] text-muted tabular-nums">
+            </div>
+            <p className="mt-1.5 text-[12px] text-muted tabular-nums">
               {accounts.toLocaleString("en-US")} accounts, {guests.toLocaleString("en-US")} guests
             </p>
           </>
         )}
       </div>
 
-      <div className="mt-3 flex gap-4 text-[12px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-foreground" />
-          Accounts
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-accent" />
-          Guests
-        </span>
-      </div>
-
-      <div className="mt-3 flex gap-3">
-        <div className="flex w-6 shrink-0 flex-col justify-between pb-px text-right text-[11px] text-muted tabular-nums" aria-hidden>
-          <span>{peak}</span>
+      <div className="mt-4 flex gap-3">
+        <div
+          className="flex w-7 shrink-0 flex-col justify-between pb-px text-right text-[11px] text-muted tabular-nums"
+          aria-hidden
+        >
+          <span>{peak.toLocaleString("en-US")}</span>
           <span>0</span>
         </div>
         <div
           ref={plot}
           role="group"
           tabIndex={0}
-          aria-label={`New accounts and guests per day, ${total} in the last ${length} days. Use the arrow keys to read each day.`}
+          aria-label={`New accounts and guests per day, ${total} in the last ${length} days. Use arrow keys to read each day.`}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
             at(event);
@@ -176,19 +167,20 @@ export function GrowthChart({
           onKeyDown={onKey}
           onBlur={() => setPicked(null)}
           className={cn(
-            "relative flex h-28 min-w-0 flex-1 touch-pan-y items-end rounded-md border-b border-line outline-none focus-visible:ring-2 focus-visible:ring-foreground/40",
+            "relative flex h-32 min-w-0 flex-1 touch-pan-y items-end rounded-lg border-b border-line outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
             gap,
           )}
         >
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-line" />
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-line/60" />
           {visible.map((entry, position) => {
             const combined = entry.count + entry.guests;
             return (
               <span
                 key={entry.day}
                 className={cn(
-                  "relative flex h-full min-w-0 flex-1 flex-col justify-end",
-                  index !== null && index !== position && "opacity-30",
+                  "relative flex h-full min-w-0 flex-1 flex-col justify-end transition-opacity duration-100",
+                  index !== null && index !== position && "opacity-25",
                 )}
               >
                 {combined === 0 ? (
@@ -215,11 +207,11 @@ export function GrowthChart({
         </div>
       </div>
 
-      <div className="mt-2 flex justify-between pl-9 text-[12px] text-muted" aria-hidden>
+      <div className="mt-2 flex justify-between pl-10 text-[11px] text-muted" aria-hidden>
         {ticks.map((position, slot) => (
           <span key={slot}>{slot === 2 ? "Today" : formatDay(visible[position]?.day ?? "", now)}</span>
         ))}
       </div>
-    </div>
+    </AdminSurface>
   );
 }

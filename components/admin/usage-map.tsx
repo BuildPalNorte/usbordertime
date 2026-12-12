@@ -2,6 +2,9 @@
 
 import "leaflet/dist/leaflet.css";
 
+import { AdminSegmentedControl } from "@/components/admin/admin-controls";
+import { AdminStatStrip } from "@/components/admin/admin-primitives";
+import { useAdminNav } from "@/components/admin/admin-shell";
 import { accountLocationUrl, formatAccountLocation } from "@/lib/admin-insights";
 import {
   boundsForPoints,
@@ -234,6 +237,7 @@ function bridgeSecondary(bridge: AdminMapBridge, metric: MapMetric): string {
 }
 
 export function UsageMap({ data, now }: { data: AdminMapData; now: number }) {
+  const { focusAccount, openCrossings } = useAdminNav();
   const [metric, setMetric] = useState<MapMetric>("used");
   const [showBridges, setShowBridges] = useState(true);
   const [showOrigins, setShowOrigins] = useState(true);
@@ -621,83 +625,48 @@ export function UsageMap({ data, now }: { data: AdminMapData; now: number }) {
   const hasAnyPoint = data.origins.length > 0 || data.bridges.length > 0;
 
   return (
-    <section className="flex min-w-0 flex-col gap-5">
-      <div>
-        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Usage map</h2>
-        <p className="mt-1 text-[13px] text-muted">
-          Where riders came from originally and how each border crossing performs. Click any bubble or origin dot to inspect it.
-        </p>
-      </div>
-
+    <section className="flex min-w-0 flex-col gap-6">
       {/* Spatial summary strip */}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-4">
-        <div className="bg-surface px-4 py-3.5">
-          <dt className="text-[12px] font-medium text-muted">Shared origins</dt>
-          <dd className="mt-1.5 text-[26px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {data.origins.length.toLocaleString("en-US")}
-          </dd>
-          <p className="mt-1.5 text-[12px] text-muted tabular-nums">
-            {originShare}% of {data.totalAccounts.toLocaleString("en-US")} accounts
-          </p>
-        </div>
-        <div className="bg-surface px-4 py-3.5">
-          <dt className="text-[12px] font-medium text-muted">Active bridges</dt>
-          <dd className="mt-1.5 text-[26px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {activeBridgeCount.toLocaleString("en-US")}
-          </dd>
-          <p className="mt-1.5 text-[12px] text-muted tabular-nums">
-            {data.bridges.length.toLocaleString("en-US")} mapped crossings
-          </p>
-        </div>
-        <div className="bg-surface px-4 py-3.5">
-          <dt className="text-[12px] font-medium text-muted">Bridge opens</dt>
-          <dd className="mt-1.5 text-[26px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {totalOpens.toLocaleString("en-US")}
-          </dd>
-          <p className="mt-1.5 text-[12px] text-muted">Accounts and guests</p>
-        </div>
-        <div className="bg-surface px-4 py-3.5">
-          <dt className="text-[12px] font-medium text-muted">Chat messages</dt>
-          <dd className="mt-1.5 text-[26px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {totalChat.toLocaleString("en-US")}
-          </dd>
-          <p className="mt-1.5 text-[12px] text-muted tabular-nums">
-            Across {chattedBridgeCount.toLocaleString("en-US")} {chattedBridgeCount === 1 ? "bridge" : "bridges"}
-          </p>
-        </div>
-      </dl>
+      <AdminStatStrip
+        columns={4}
+        items={[
+          {
+            label: "Shared origins",
+            value: data.origins.length,
+            detail: `${originShare}% of ${data.totalAccounts.toLocaleString("en-US")} accounts`,
+          },
+          {
+            label: "Active bridges",
+            value: activeBridgeCount,
+            detail: `${data.bridges.length.toLocaleString("en-US")} mapped crossings`,
+          },
+          {
+            label: "Bridge opens",
+            value: totalOpens,
+            detail: "Accounts and guests",
+            emphasis: "accent",
+          },
+          {
+            label: "Chat messages",
+            value: totalChat,
+            detail: `Across ${chattedBridgeCount.toLocaleString("en-US")} ${chattedBridgeCount === 1 ? "bridge" : "bridges"}`,
+          },
+        ]}
+      />
 
       {/* Metric selector + layer & region controls */}
       <div className="flex flex-col gap-3 rounded-3xl border border-line bg-surface p-3.5 sm:p-4">
-        <div
-          role="radiogroup"
-          aria-label="Map metric"
-          className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-surface-strong p-1"
-        >
-          {MAP_METRICS.map((option) => {
-            const on = option.id === metric;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => {
-                  if (on) return;
-                  haptic("selection");
-                  setMetric(option.id);
-                  if (!showBridges) setShowBridges(true);
-                }}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:flex-1",
-                  on ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground active:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <AdminSegmentedControl
+          label="Map metric"
+          size="md"
+          value={metric}
+          onChange={(next) => {
+            setMetric(next);
+            if (!showBridges) setShowBridges(true);
+          }}
+          options={MAP_METRICS.map((option) => ({ id: option.id, label: option.label }))}
+          className="w-full"
+        />
 
         <p className="px-1 text-[13px] text-muted">{meta.hint}</p>
 
@@ -879,7 +848,7 @@ export function UsageMap({ data, now }: { data: AdminMapData; now: number }) {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-amber-500" />
-                  16–45m
+                  16-45m
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-rose-500" />
@@ -911,6 +880,7 @@ export function UsageMap({ data, now }: { data: AdminMapData; now: number }) {
               origins={data.origins}
               now={now}
               onBack={() => setSelected(null)}
+              onInspectCrossing={() => openCrossings({ query: selectedBridge.title })}
             />
           ) : selectedOrigin ? (
             <OriginInspector
@@ -918,6 +888,7 @@ export function UsageMap({ data, now }: { data: AdminMapData; now: number }) {
               now={now}
               bridgeByPort={bridgeByPort}
               onBack={() => setSelected(null)}
+              onInspectRider={() => focusAccount(selectedOrigin.id)}
               onSelectBridge={(portNumber) => {
                 const bridge = bridgeByPort.get(portNumber);
                 if (!bridge) return;
@@ -1118,11 +1089,13 @@ function BridgeInspector({
   origins,
   now,
   onBack,
+  onInspectCrossing,
 }: {
   bridge: AdminMapBridge;
   origins: readonly AdminMapOrigin[];
   now: number;
   onBack: () => void;
+  onInspectCrossing: () => void;
 }) {
   const nearby = useMemo(() => nearbyOriginCount(bridge, origins, 35), [bridge, origins]);
 
@@ -1223,6 +1196,14 @@ function BridgeInspector({
           </a>
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={onInspectCrossing}
+        className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background transition-transform duration-100 active:scale-[0.98]"
+      >
+        Inspect in Crossings
+      </button>
     </div>
   );
 }
@@ -1232,12 +1213,14 @@ function OriginInspector({
   now,
   bridgeByPort,
   onBack,
+  onInspectRider,
   onSelectBridge,
 }: {
   origin: AdminMapOrigin;
   now: number;
   bridgeByPort: Map<string, AdminMapBridge>;
   onBack: () => void;
+  onInspectRider: () => void;
   onSelectBridge: (portNumber: string) => void;
 }) {
   return (
@@ -1257,6 +1240,13 @@ function OriginInspector({
         <p className="text-[12px] font-medium text-orange-600 dark:text-orange-400">User origin</p>
         <h3 className="mt-0.5 truncate text-[18px] font-bold tracking-[-0.02em]">{origin.name}</h3>
         <p className="truncate text-[13px] text-muted">{origin.email}</p>
+        <button
+          type="button"
+          onClick={onInspectRider}
+          className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full bg-foreground text-[12px] font-semibold text-background transition-transform duration-100 active:scale-[0.98]"
+        >
+          Inspect full rider profile
+        </button>
       </div>
 
       <div className="mt-3 flex flex-col gap-1.5 rounded-2xl border border-line bg-background px-3.5 py-3 text-[13px]">
