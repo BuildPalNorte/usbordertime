@@ -1,14 +1,21 @@
 import { getAuth } from "@/lib/auth/server";
 import { applyGuestGrowth, buildInsights, type Insights, type RawFacts } from "@/lib/admin-insights";
+import {
+  spreadOverlappingBridges,
+  type AdminMapBridge,
+  type AdminMapData,
+  type AdminMapOrigin,
+} from "@/lib/admin-map";
 import { listAnnouncements } from "@/lib/announcement.server";
 import type { Announcement } from "@/lib/announcement";
 import { listCampaigns } from "@/lib/campaign.server";
 import type { Campaign } from "@/lib/campaign";
 import { getBorderWaitTimes } from "@/lib/border-wait-times";
 import { FEED_GROUPS, type FeedKind } from "@/lib/camera-feeds";
-import { defaultMode, laneFor, listedCameras, portName, REPEATED_PORT } from "@/lib/ports";
-import { geoPointFrom } from "@/lib/port-locations";
+import { defaultMode, laneFor, listedCameras, portName, readLane, REPEATED_PORT } from "@/lib/ports";
+import { crossingLocation, geoPointFrom, nearestBorderCity } from "@/lib/port-locations";
 import { ensureProfile, ensureProfileColumns } from "@/lib/profile";
+import { REFERRAL_LABEL } from "@/lib/referral";
 import { centralDay } from "@/lib/admin-time";
 import { recentOpenRange, type AppOpens } from "@/lib/app-opens";
 import { USAGE_KINDS, type UsageKind } from "@/lib/usage";
@@ -145,6 +152,7 @@ export type AdminData = {
   /** Display name for every crossing in the feed, by port number. */
   portLabels: Record<string, string>;
   chat: AdminChatBridge[];
+  map: AdminMapData;
   problem: boolean;
 };
 
@@ -385,6 +393,18 @@ async function readDashboard(): Promise<AdminData> {
   const scheduleTotal = asCount(schedules.total);
   const scheduleOn = asCount(schedules.enabled);
 
+  const chat = chatByBridge(chatRows, labelOf);
+  const campaignNames = Object.fromEntries(campaigns.map((campaign) => [campaign.slug, campaign.name]));
+  const map = buildAdminMap({
+    insights,
+    guestViews,
+    chat,
+    byNumber,
+    labelOf,
+    portLabels,
+    campaignNames,
+  });
+
   return {
     insights,
     crossings: crossingRows(insights.crossings, guestViews, byNumber),
@@ -426,8 +446,179 @@ async function readDashboard(): Promise<AdminData> {
     opens,
     exchange,
     portLabels,
-    chat: chatByBridge(chatRows, labelOf),
+    chat,
+    map,
     problem,
+  };
+}
+
+function buildAdminMap({
+  insights,
+  guestViews,
+  chat,
+  byNumber,
+  labelOf,
+  portLabels,
+  campaignNames,
+}: {
+  insights: Insights;
+  guestViews: GuestPortViews[];
+  chat: AdminChatBridge[];
+  byNumber: Map<string, PortWaitTime>;
+  labelOf: (portNumber: string) => string;
+  portLabels: Record<string, string>;
+  campaignNames: Record<string, string>;
+}): AdminMapData {
+  const canonical = (portNumber: string) => REPEATED_PORT[portNumber] ?? portNumber;
+
+  const usageByPort = new Map<
+    string,
+    {
+      saved: number;
+      alerts: number;
+      alarms: number;
+      people: number;
+      opens: number;
+      guestViewers: number;
+      guestOpens: number;
+      chatMessages: number;
+      chatRiders: number;
+      lastChatAt: string | null;
+    }
+  >();
+
+  const ensurePort = (rawPort: string) => {
+    const portNumber = canonical(rawPort);
+    let entry = usageByPort.get(portNumber);
+    if (!entry) {
+      entry = {
+        saved: 0,
+        alerts: 0,
+        alarms: 0,
+        people: 0,
+        opens: 0,
+        guestViewers: 0,
+        guestOpens: 0,
+        chatMessages: 0,
+        chatRiders: 0,
+        lastChatAt: null,
+      };
+      usageByPort.set(portNumber, entry);
+    }
+    return entry;
+  };
+
+  for (const row of insights.crossings) {
+    const entry = ensurePort(row.portNumber);
+    entry.saved += row.saved;
+    entry.alerts += row.alerts;
+    entry.alarms += row.alarms;
+    entry.people += row.people;
+    entry.opens += row.opens;
+  }
+  for (const row of guestViews) {
+    const entry = ensurePort(row.portNumber);
+    entry.guestViewers += row.viewers;
+    entry.guestOpens += row.opens;
+  }
+  for (const row of chat) {
+    const entry = ensurePort(row.portNumber);
+    entry.chatMessages += row.total;
+    entry.chatRiders += row.riders;
+    if (!entry.lastChatAt || row.lastAt > entry.lastChatAt) entry.lastChatAt = row.lastAt;
+  }
+  for (const portNumber of byNumber.keys()) {
+    ensurePort(portNumber);
+  }
+
+  const placed: AdminMapBridge[] = [];
+  let unplacedBridges = 0;
+
+  for (const [portNumber, stats] of usageByPort.entries()) {
+    const port = byNumber.get(portNumber);
+    const location = port ? crossingLocation(port) : null;
+    const totalPeople = Math.max(stats.people + stats.guestViewers, stats.chatRiders);
+    const totalOpens = stats.opens + stats.guestOpens;
+    const watching = stats.alerts + stats.alarms;
+    const hasActivity = totalPeople > 0 || totalOpens > 0 || stats.chatMessages > 0 || stats.saved > 0 || watching > 0;
+
+    if (!port || !location) {
+      if (hasActivity) unplacedBridges += 1;
+      continue;
+    }
+
+    const name = portName(port);
+    const region = port.border.toLowerCase().includes("canad") ? "Canadian border" : "Mexican border";
+    const reading = readLane(port, defaultMode(port));
+
+    if (!hasActivity && reading.minutes === null) continue;
+
+    placed.push({
+      portNumber,
+      label: labelOf(portNumber),
+      title: name.title,
+      city: name.city,
+      region,
+      location,
+      people: stats.people,
+      guestViewers: stats.guestViewers,
+      totalPeople,
+      opens: stats.opens,
+      guestOpens: stats.guestOpens,
+      totalOpens,
+      saved: stats.saved,
+      alerts: stats.alerts,
+      alarms: stats.alarms,
+      watching,
+      chatMessages: stats.chatMessages,
+      chatRiders: stats.chatRiders,
+      lastChatAt: stats.lastChatAt,
+      waitMinutes: reading.minutes,
+      waitTone: reading.tone,
+    });
+  }
+
+  const origins: AdminMapOrigin[] = [];
+  for (const account of insights.accounts) {
+    if (!account.location) continue;
+    const nearest = nearestBorderCity(account.location);
+    const sourceLabel = account.source
+      ? REFERRAL_LABEL[account.source]
+      : account.sourceState === "choosing"
+        ? "Still choosing"
+        : "Joined before we asked";
+    origins.push({
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      location: account.location,
+      joinedAt: account.joinedAt,
+      lastActive: account.lastActive,
+      sourceLabel,
+      campaignName: account.campaign ? (campaignNames[account.campaign] ?? account.campaign) : null,
+      saved: account.saved,
+      opens: account.opens,
+      alerts: account.alerts,
+      alarms: account.alarms,
+      days: account.days,
+      questions: account.questions,
+      depth: account.depth,
+      topBridges: account.topBridges.map((bridge) => ({
+        portNumber: canonical(bridge.portNumber),
+        label: portLabels[canonical(bridge.portNumber)] ?? portLabels[bridge.portNumber] ?? bridge.portNumber,
+        opens: bridge.opens,
+      })),
+      nearestCity: nearest?.city ?? null,
+      nearestMiles: nearest ? Math.round(nearest.miles) : null,
+    });
+  }
+
+  return {
+    bridges: spreadOverlappingBridges(placed),
+    origins,
+    totalAccounts: insights.accounts.length,
+    unplacedAccounts: Math.max(0, insights.accounts.length - origins.length),
+    unplacedBridges,
   };
 }
 

@@ -10,6 +10,7 @@ const TABS = [
   { id: "acquisition", label: "Acquisition" },
   { id: "accounts", label: "Accounts" },
   { id: "usage", label: "Usage" },
+  { id: "map", label: "Map" },
   { id: "cameras", label: "Cameras" },
 ] as const;
 
@@ -25,11 +26,11 @@ const SNAP = { type: "spring" as const, bounce: 0, duration: 0.32 };
  * The bar is a translucent layer that stays under the header while a long tab scrolls beneath it.
  * Arrow keys, Home and End move between tabs.
  */
-export function AdminTabs({ overview, acquisition, accounts, usage, cameras }: Record<TabId, ReactNode>) {
+export function AdminTabs({ overview, acquisition, accounts, usage, map, cameras }: Record<TabId, ReactNode>) {
   const [tab, setTab] = useState<TabId>("overview");
   const reduce = useReducedMotion();
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
-  const panels: Record<TabId, ReactNode> = { overview, acquisition, accounts, usage, cameras };
+  const panels: Record<TabId, ReactNode> = { overview, acquisition, accounts, usage, map, cameras };
 
   const select = (id: TabId, focus = false) => {
     if (id !== tab) {

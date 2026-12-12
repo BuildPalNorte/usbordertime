@@ -6,6 +6,7 @@ import { Campaigns } from "@/components/admin/campaigns";
 import { GrowthChart } from "@/components/admin/growth-chart";
 import { MoreRows } from "@/components/admin/more-rows";
 import { SignOutButton } from "@/components/admin/sign-out-button";
+import { UsageMap } from "@/components/admin/usage-map";
 import { formatAgo, formatMoment } from "@/lib/admin-time";
 import { ThemeSwitch } from "@/components/wallet/theme-switch";
 import type { AdminCamera, AdminData, AdminFeedGroup, AdminViewer } from "@/lib/admin.server";
@@ -535,6 +536,7 @@ export function AdminDashboard({ viewer, data }: { viewer: AdminViewer; data: Ad
               </div>
             </div>
           }
+          map={<UsageMap data={data.map} now={now} />}
           cameras={
             <Section
               title="Cameras"

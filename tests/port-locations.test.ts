@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { geoPointFrom, isGeoPoint, nearbyBridges } from "@/lib/port-locations";
+import { crossingLocation, geoPointFrom, isGeoPoint, nearbyBridges, nearestBorderCity } from "@/lib/port-locations";
 import type { PortWaitTime } from "@/lib/border-wait-times";
 
 function port(portNumber: string, border: string, portName: string, crossingName: string | null): PortWaitTime {
@@ -83,5 +83,24 @@ describe("geoPointFrom", () => {
     expect(isGeoPoint({ lat: 25.9, lng: -97.5 })).toBe(true);
     expect(isGeoPoint({ lat: "25.9", lng: -97.5 })).toBe(false);
     expect(isGeoPoint(null)).toBe(false);
+  });
+});
+
+describe("crossingLocation & nearestBorderCity", () => {
+  it("gives distinct coordinates to sister bridges in Brownsville and falls back to city center", () => {
+    const nuevo = crossingLocation(BROWNSVILLE_GATEWAY);
+    const viejo = crossingLocation(BROWNSVILLE_BM);
+    const progreso = crossingLocation(PROGRESO);
+    expect(nuevo).not.toBeNull();
+    expect(viejo).not.toBeNull();
+    expect(nuevo).not.toEqual(viejo);
+    expect(progreso).toEqual({ lat: 26.0909, lng: -97.9553 });
+    expect(crossingLocation(UNKNOWN_CITY)).toBeNull();
+  });
+
+  it("finds the nearest canonical border city for a shared user point", () => {
+    const near = nearestBorderCity({ lat: 25.88, lng: -97.5 });
+    expect(near?.city).toBe("Brownsville");
+    expect(near?.miles).toBeLessThan(5);
   });
 });
