@@ -18,11 +18,19 @@ import {
 } from "@/lib/check-in";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
+import { installStore } from "@/lib/install-store";
 import { hasProfanity } from "@/lib/profanity";
 import type { GeoPoint } from "@/lib/port-locations";
-import { enablePush, pushSupport, resyncPush, type PushSupport } from "@/lib/push-client";
+import {
+  enablePush,
+  pushSupport,
+  resyncPush,
+  subscribePushSupport,
+  type PushSupport,
+} from "@/lib/push-client";
 import { ArrowUturnLeftIcon } from "@heroicons-animated/react/arrow-uturn-left";
-import { BellIcon } from "@heroicons-animated/react/bell";
+import { BellIcon, type BellIconHandle } from "@heroicons-animated/react/bell";
+import { BellSlashIcon, type BellSlashIconHandle } from "@heroicons-animated/react/bell-slash";
 import { PaperAirplaneIcon } from "@heroicons-animated/react/paper-airplane";
 import { CameraIcon, type CameraIconHandle } from "@heroicons-animated/react/camera";
 import { CheckIcon } from "@heroicons-animated/react/check";
@@ -213,7 +221,10 @@ function CheckInSheet({
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [photoMenu, setPhotoMenu] = useState(false);
-  const [webcam, setWebcam] = useState(false);  const camera = useRef<CameraIconHandle>(null);
+  const [webcam, setWebcam] = useState(false);
+  const camera = useRef<CameraIconHandle>(null);
+  const bell = useRef<BellIconHandle | BellSlashIconHandle>(null);
+  const noticeTimer = useRef<number | null>(null);
   const fix = useRef<Fix | null>(null);
   const stick = useRef(true);
   /** Taps sent but not yet answered. */
@@ -234,10 +245,50 @@ function CheckInSheet({
   const [notice, setNotice] = useState<string | null>(null);
   /** The post the next message answers. */
   const [replyingTo, setReplyingTo] = useState<CheckIn | null>(null);
-  // Whether this device can be told about replies. Read once when the sheet opens: the sheet only
-  // exists in the browser, so there is no server render to match.
-  const [push, setPush] = useState<PushSupport>(() => pushSupport());
+  // Watch browser notification permission live so the bell reappears if notifications are ever
+  // disabled or reset, and hides automatically when allowed.
+  const push = useSyncExternalStore<PushSupport>(
+    subscribePushSupport,
+    pushSupport,
+    () => "unsupported",
+  );
+  const needsPush = signedIn && (push === "ask" || push === "denied" || push === "needs-install");
+  const [promptingPush, setPromptingPush] = useState(false);
+  const [enablingPush, setEnablingPush] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const promptingPushRef = useRef(false);
+  const enablingPushRef = useRef(false);
+  /** Avoid nagging on every message after "Not now" in this open chat; resets if permission is revoked. */
+  const pushPromptDismissed = useRef(false);
+  const prevPush = useRef<PushSupport>(push);
   const busy = stage === "locating";
+
+  const showNotice = useCallback((text: string | null, ms = 5000) => {
+    if (noticeTimer.current !== null) {
+      window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = null;
+    }
+    setNotice(text);
+    if (text) {
+      noticeTimer.current = window.setTimeout(() => {
+        noticeTimer.current = null;
+        setNotice(null);
+      }, ms);
+    }
+  }, []);
+
+  const openPushPrompt = useCallback(() => {
+    promptingPushRef.current = true;
+    setPushError(null);
+    setPromptingPush(true);
+  }, []);
+
+  const closePushPrompt = useCallback((dismissed: boolean) => {
+    if (dismissed) pushPromptDismissed.current = true;
+    promptingPushRef.current = false;
+    setPushError(null);
+    setPromptingPush(false);
+  }, []);
 
   const thread = useQuery({
     queryKey: threadKey(port.portNumber),
@@ -281,14 +332,42 @@ function CheckInSheet({
     const urls = objectUrls.current;
     return () => {
       for (const url of urls) URL.revokeObjectURL(url);
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
     };
   }, []);
 
-  // A rider who already allowed notifications keeps a current push address, so a reply reaches them.
-  // Nothing is asked here: this only refreshes an address the browser already gave.
+  // Keep the device subscribed whenever notifications are allowed, and react immediately if
+  // permission is turned on or disabled in browser or OS settings while the chat is open.
   useEffect(() => {
-    if (signedIn) void resyncPush();
-  }, [signedIn]);
+    const before = prevPush.current;
+    prevPush.current = push;
+
+    // Permission was enabled and has now been turned off or reset: clear any earlier dismissal so
+    // the bell and the next message ask the rider again.
+    if (before === "granted" && (push === "ask" || push === "denied")) {
+      pushPromptDismissed.current = false;
+    }
+
+    if (before === "denied" && push === "ask") {
+      setPushError(null);
+    }
+
+    if (!signedIn || push !== "granted" || enablingPushRef.current) return;
+
+    let cancelled = false;
+    void resyncPush().then((ok) => {
+      if (cancelled) return;
+      if (before !== "granted" && ok && promptingPushRef.current) {
+        pushPromptDismissed.current = false;
+        closePushPrompt(false);
+        haptic("success");
+        showNotice(copy.checkInNotifyRepliesOn);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, push, closePushPrompt, showNotice, copy.checkInNotifyRepliesOn]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -298,12 +377,14 @@ function CheckInSheet({
       event.preventDefault();
       if (reporting) setReporting(null);
       else if (confirming) setConfirming(null);
-      else if (viewing) setViewing(null);
+      else if (promptingPush) {
+        if (!enablingPushRef.current) closePushPrompt(true);
+      } else if (viewing) setViewing(null);
       else onClose();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, viewing, confirming, reporting]);
+  }, [onClose, viewing, confirming, reporting, promptingPush, closePushPrompt]);
 
   // Stay at the newest message while the rider is there. Reading older ones is left alone.
   const count = items?.length ?? 0;
@@ -465,6 +546,15 @@ function CheckInSheet({
           patch((list) =>
             list.map((item) => (item.id === tempId ? { ...item, id, pending: false } : item)),
           );
+          // After a message lands, prompt the rider to turn on notifications so they know when
+          // someone answers — unless notifications are already enabled or they dismissed it here.
+          const currentPush = pushSupport();
+          if (
+            !pushPromptDismissed.current &&
+            (currentPush === "ask" || currentPush === "denied" || currentPush === "needs-install")
+          ) {
+            openPushPrompt();
+          }
           return;
         }
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -572,23 +662,37 @@ function CheckInSheet({
     },
     [reduce],
   );
-  /** From the bell: asks for permission on this tap, then registers the device for replies. */
+  /** From the reply-notifications prompt: asks for permission on this tap, then registers the device. */
   const enableReplies = () => {
+    if (enablingPushRef.current) return;
     haptic("selection");
+    setPushError(null);
+    enablingPushRef.current = true;
+    setEnablingPush(true);
+    // Call enablePush() synchronously inside the tap so Notification.requestPermission() stays user-initiated.
     void enablePush().then((result) => {
-      setPush(pushSupport());
+      enablingPushRef.current = false;
+      setEnablingPush(false);
       if (result === "ok") {
+        pushPromptDismissed.current = false;
+        closePushPrompt(false);
         haptic("success");
-        setNotice(copy.checkInNotifyRepliesOn);
-        window.setTimeout(() => setNotice(null), 5000);
+        showNotice(copy.checkInNotifyRepliesOn);
+        return;
+      }
+      // Closing the browser dialog without blocking leaves permission as "default"; close cleanly.
+      if (result === "denied" && pushSupport() === "ask") {
+        closePushPrompt(true);
+        return;
+      }
+      // Actively blocked at the browser level: keep the prompt open and explain how to allow it in settings.
+      if (result === "denied") {
+        haptic("error");
+        setPushError(copy.checkInNotifyDeniedBody);
         return;
       }
       haptic("error");
-      if (result === "denied") setNotice(copy.alertDenied);
-      else if (result === "needs-install") setNotice(copy.alertNeedsInstall);
-      else if (result === "unsupported") setNotice(copy.alertUnsupported);
-      else setNotice(copy.alertFailed);
-      window.setTimeout(() => setNotice(null), 6000);
+      setPushError(result === "unsupported" ? copy.alertUnsupported : copy.checkInNotifyFailed);
     });
   };
   const onOpenPhoto = useCallback((src: string, alt: string) => {
@@ -601,8 +705,7 @@ function CheckInSheet({
     // Gone for the reporter at once, as the server will do on its side.
     void queryClient.cancelQueries({ queryKey: threadKey(port.portNumber) });
     patch((list) => list.filter((entry) => entry.id !== item.id));
-    setNotice(copy.checkInReported);
-    window.setTimeout(() => setNotice(null), 5000);
+    showNotice(copy.checkInReported);
     void enqueue(async () => {
       try {
         const response = await fetch("/api/check-in/report", {
@@ -614,7 +717,7 @@ function CheckInSheet({
         if (!response.ok && response.status !== 404) throw new Error("report");
       } catch {
         haptic("error");
-        setNotice(null);
+        showNotice(null);
         setProblem({ kind: "failed" });
         void queryClient.invalidateQueries({ queryKey: threadKey(port.portNumber) });
       }
@@ -660,20 +763,36 @@ function CheckInSheet({
         }}
       >
         <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 px-5 pt-5">
-          {signedIn && (push === "ask" || push === "needs-install") ? (
-            <button
-              type="button"
-              aria-label={copy.checkInNotifyReplies}
-              title={copy.checkInNotifyReplies}
-              onClick={enableReplies}
-              className="relative grid size-10 place-items-center justify-self-start rounded-full bg-surface text-foreground active:scale-95"
-            >
-              <HapticPad />
-              <BellIcon size={18} aria-hidden />
-            </button>
-          ) : (
-            <span />
-          )}
+          <div className="justify-self-start">
+            <AnimatePresence initial={false} mode="wait">
+              {needsPush && (
+                <motion.button
+                  key={push === "denied" ? "bell-off" : "bell-on"}
+                  type="button"
+                  aria-label={push === "denied" ? copy.checkInNotifyDeniedTitle : copy.checkInNotifyReplies}
+                  title={push === "denied" ? copy.checkInNotifyDeniedTitle : copy.checkInNotifyReplies}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.75 }}
+                  animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.75 }}
+                  transition={reduce ? { duration: 0.12 } : SPRING.pop}
+                  onClick={() => {
+                    haptic("selection");
+                    openPushPrompt();
+                  }}
+                  onPointerEnter={() => bell.current?.startAnimation()}
+                  onPointerLeave={() => bell.current?.stopAnimation()}
+                  className="relative grid size-10 place-items-center rounded-full bg-surface text-foreground active:scale-95"
+                >
+                  <HapticPad />
+                  {push === "denied" ? (
+                    <BellSlashIcon ref={bell} size={18} aria-hidden />
+                  ) : (
+                    <BellIcon ref={bell} size={18} aria-hidden />
+                  )}
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
           <h2 id={titleId} className="truncate text-center text-[22px] font-bold tracking-[-0.03em]">
             {copy.checkInSheetTitle}
           </h2>
@@ -1015,8 +1134,124 @@ function CheckInSheet({
           />
         )}
       </AnimatePresence>
+      <AnimatePresence>
+        {promptingPush && needsPush && (
+          <NotifyRepliesPrompt
+            support={push}
+            busy={enablingPush}
+            error={pushError}
+            onEnable={enableReplies}
+            onInstall={() => {
+              haptic("selection");
+              closePushPrompt(false);
+              onClose();
+              void installStore.start();
+            }}
+            onDismiss={() => {
+              haptic("light");
+              closePushPrompt(true);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>,
     document.body,
+  );
+}
+
+/**
+ * Prompts a rider to turn on reply notifications after sending a message (or from the header bell).
+ * Handles all three non-granted states: browser permission prompt ("ask"), blocked in settings
+ * ("denied"), and iPhone Safari needing Home Screen install ("needs-install").
+ */
+function NotifyRepliesPrompt({
+  support,
+  busy,
+  error,
+  onEnable,
+  onInstall,
+  onDismiss,
+}: {
+  support: Exclude<PushSupport, "granted" | "unsupported">;
+  busy: boolean;
+  error: string | null;
+  onEnable: () => void;
+  onInstall: () => void;
+  onDismiss: () => void;
+}) {
+  const { copy } = useLocale();
+  const reduce = useReducedMotion();
+  const titleId = useId();
+  const primaryRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    primaryRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const needsInstall = support === "needs-install";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduce ? 0.12 : 0.2 }}
+      className="absolute inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onDismiss();
+      }}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
+        transition={reduce ? { duration: 0.12 } : SPRING.snap}
+        className="w-full max-w-sm rounded-[28px] border border-line bg-background p-5 text-center"
+        style={{ boxShadow: "inset 0 1px 0 var(--glass-highlight), 0 24px 60px -16px rgb(10 14 28 / 0.55)" }}
+      >
+        <span
+          aria-hidden
+          className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-accent/15 text-accent"
+        >
+          <BellIcon size={24} />
+        </span>
+        <h3 id={titleId} className="text-[18px] font-bold tracking-[-0.02em]">
+          {copy.checkInNotifyPromptTitle}
+        </h3>
+        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-snug text-muted">
+          {needsInstall ? copy.checkInNotifyInstallBody : copy.checkInNotifyPromptBody}
+        </p>
+        {error && (
+          <p role="alert" className="mx-auto mt-2.5 max-w-[30ch] text-[13px] leading-snug text-danger">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 grid gap-2">
+          <button
+            ref={primaryRef}
+            type="button"
+            disabled={busy}
+            onClick={needsInstall ? onInstall : onEnable}
+            className="relative h-12 rounded-full bg-accent text-[16px] font-semibold text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:opacity-50"
+          >
+            <HapticPad />
+            {needsInstall ? copy.installMenu : copy.checkInNotifyPromptEnable}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onDismiss}
+            className="relative h-12 rounded-full bg-surface text-[16px] font-semibold active:scale-[0.98] disabled:opacity-50"
+          >
+            <HapticPad />
+            {copy.checkInNotifyPromptLater}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

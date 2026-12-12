@@ -421,6 +421,14 @@ export type Copy = {
   checkInReplyPhoto: string;
   checkInNotifyReplies: string;
   checkInNotifyRepliesOn: string;
+  checkInNotifyPromptTitle: string;
+  checkInNotifyPromptBody: string;
+  checkInNotifyPromptEnable: string;
+  checkInNotifyPromptLater: string;
+  checkInNotifyDeniedTitle: string;
+  checkInNotifyDeniedBody: string;
+  checkInNotifyInstallBody: string;
+  checkInNotifyFailed: string;
   checkInReplyPushTitle: (name: string) => string;
   scheduleTitle: (time: string, lane: string) => string;
   scheduleWait: (name: string, minutes: number) => string;
@@ -1146,6 +1154,17 @@ export const COPY: Record<Locale, Copy> = {
     checkInReplyPhoto: "Photo",
     checkInNotifyReplies: "Notify me when someone replies",
     checkInNotifyRepliesOn: "Done. We'll notify you when someone replies to you.",
+    checkInNotifyPromptTitle: "Know when someone answers?",
+    checkInNotifyPromptBody:
+      "Turn on notifications so you see right away when someone replies to your message.",
+    checkInNotifyPromptEnable: "Turn on notifications",
+    checkInNotifyPromptLater: "Not now",
+    checkInNotifyDeniedTitle: "Notifications are off",
+    checkInNotifyDeniedBody:
+      "Notifications are blocked for this site. Allow them in your browser settings, then tap Turn on again.",
+    checkInNotifyInstallBody:
+      "On iPhone, reply notifications need Border Time on your Home Screen. Add it, then open it from there.",
+    checkInNotifyFailed: "Could not turn on notifications. Try again.",
     checkInReplyPushTitle: (name) => `${name} replied to you`,
     scheduleTitle: (time, lane) => `${time} · ${lane}`,
     scheduleWait: (name, minutes) =>
@@ -1964,6 +1983,17 @@ export const COPY: Record<Locale, Copy> = {
     checkInReplyPhoto: "Foto",
     checkInNotifyReplies: "Avísame cuando alguien me responda",
     checkInNotifyRepliesOn: "Listo. Te avisaremos cuando alguien te responda.",
+    checkInNotifyPromptTitle: "¿Quieres saber cuando respondan?",
+    checkInNotifyPromptBody:
+      "Activa las notificaciones para ver al instante cuando alguien responda a tu mensaje.",
+    checkInNotifyPromptEnable: "Activar notificaciones",
+    checkInNotifyPromptLater: "Ahora no",
+    checkInNotifyDeniedTitle: "Las notificaciones están apagadas",
+    checkInNotifyDeniedBody:
+      "Las notificaciones están bloqueadas para este sitio. Permítelas en los ajustes de tu navegador y vuelve a tocar Activar.",
+    checkInNotifyInstallBody:
+      "En iPhone, las notificaciones de respuesta necesitan Border Time en tu pantalla de inicio. Agrégala y ábrela desde ahí.",
+    checkInNotifyFailed: "No se pudieron activar las notificaciones. Intenta de nuevo.",
     checkInReplyPushTitle: (name) => `${name} te respondió`,
     scheduleTitle: (time, lane) => `${time} · ${lane}`,
     scheduleWait: (name, minutes) =>

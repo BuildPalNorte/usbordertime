@@ -8,7 +8,7 @@ import { haptic } from "@/lib/haptics";
 import { modeName } from "@/lib/i18n";
 import { installStore } from "@/lib/install-store";
 import { readLane, type Mode } from "@/lib/ports";
-import { enablePush, pushSupport, type PushSupport } from "@/lib/push-client";
+import { enablePush, pushSupport, subscribePushSupport, type PushSupport } from "@/lib/push-client";
 import { ClockIcon, type ClockIconHandle } from "@heroicons-animated/react/clock";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -20,8 +20,6 @@ import { SignInButton } from "./sign-in-prompt";
 import { useAlerts } from "./use-alerts";
 
 type Problem = "denied" | "unsupported" | "install" | "failed" | "signin";
-
-const noopSubscribe = () => () => {};
 
 type Place = { top: number; left: number; up: boolean };
 
@@ -53,7 +51,7 @@ export function AlertButton({
   const [busy, setBusy] = useState<number | "off" | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
-  const support = useSyncExternalStore<PushSupport>(noopSubscribe, pushSupport, () => "ask");
+  const support = useSyncExternalStore<PushSupport>(subscribePushSupport, pushSupport, () => "ask");
 
   const current = find(port.portNumber, mode);
   const reading = readLane(port, mode);

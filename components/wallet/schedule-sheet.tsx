@@ -7,7 +7,7 @@ import { haptic } from "@/lib/haptics";
 import { modeName, waitLabel } from "@/lib/i18n";
 import { installStore } from "@/lib/install-store";
 import { MODE_IDS, portName, readLane, TONE_DOT, type Mode } from "@/lib/ports";
-import { enablePush, pushSupport, type PushSupport } from "@/lib/push-client";
+import { enablePush, pushSupport, subscribePushSupport, type PushSupport } from "@/lib/push-client";
 import {
   ALL_DAYS,
   clockFace,
@@ -39,8 +39,6 @@ import { SPRING } from "./motion";
 import type { ScheduleSaveResult } from "./use-schedules";
 
 type Problem = "denied" | "unsupported" | "install" | "failed" | "limit" | "missing" | "bridges";
-
-const noopSubscribe = () => () => {};
 
 function deviceZone(): string {
   try {
@@ -92,7 +90,7 @@ export function ScheduleSheet({
   const [problem, setProblem] = useState<Problem | null>(null);
 
   const zone = deviceZone();
-  const support = useSyncExternalStore<PushSupport>(noopSubscribe, pushSupport, () => "ask");
+  const support = useSyncExternalStore<PushSupport>(subscribePushSupport, pushSupport, () => "ask");
   const blocked: Problem | null =
     support === "needs-install"
       ? "install"

@@ -37,6 +37,68 @@ export function pushSupport(): PushSupport {
   return Notification.permission === "granted" ? "granted" : "ask";
 }
 
+const pushListeners = new Set<() => void>();
+let stopWatchingPush: (() => void) | null = null;
+
+function emitPushSupport(): void {
+  for (const listener of pushListeners) listener();
+}
+
+function startWatchingPush(): () => void {
+  if (typeof window === "undefined") return () => {};
+  let active = true;
+  // Hold the PermissionStatus strongly while watching so the browser does not GC it and drop events.
+  let status: PermissionStatus | null = null;
+
+  const onChange = () => emitPushSupport();
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") emitPushSupport();
+  };
+
+  window.addEventListener("focus", onChange);
+  document.addEventListener("visibilitychange", onVisibility);
+  const standalone = window.matchMedia?.("(display-mode: standalone)");
+  standalone?.addEventListener?.("change", onChange);
+
+  if ("permissions" in navigator && typeof navigator.permissions?.query === "function") {
+    void navigator.permissions
+      .query({ name: "notifications" as PermissionName })
+      .then((result) => {
+        if (!active) return;
+        status = result;
+        status.addEventListener("change", onChange);
+      })
+      .catch(() => undefined);
+  }
+
+  return () => {
+    active = false;
+    window.removeEventListener("focus", onChange);
+    document.removeEventListener("visibilitychange", onVisibility);
+    standalone?.removeEventListener?.("change", onChange);
+    status?.removeEventListener("change", onChange);
+    status = null;
+  };
+}
+
+/**
+ * Watches notification permission and standalone state so UI updates immediately when a user
+ * enables, disables, or resets notifications in browser or OS settings.
+ */
+export function subscribePushSupport(listener: () => void): () => void {
+  pushListeners.add(listener);
+  if (pushListeners.size === 1) {
+    stopWatchingPush = startWatchingPush();
+  }
+  return () => {
+    pushListeners.delete(listener);
+    if (pushListeners.size === 0) {
+      stopWatchingPush?.();
+      stopWatchingPush = null;
+    }
+  };
+}
+
 function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {
   const padded = base64Url + "=".repeat((4 - (base64Url.length % 4)) % 4);
   const raw = atob(padded.replaceAll("-", "+").replaceAll("_", "/"));
@@ -76,18 +138,24 @@ export type EnableResult = "ok" | "denied" | "unsupported" | "needs-install" | "
  */
 export async function enablePush(): Promise<EnableResult> {
   const support = pushSupport();
-  if (support === "unsupported" || support === "needs-install" || support === "denied") {
-    return support === "denied" ? "denied" : support;
+  if (support === "unsupported" || support === "needs-install") {
+    return support;
   }
 
-  if (support === "ask") {
+  if (support === "ask" || support === "denied") {
     // First await in the tap, so the prompt still counts as user-initiated.
     const permission = await Notification.requestPermission();
-    if (permission !== "granted") return "denied";
+    if (permission !== "granted") {
+      emitPushSupport();
+      return "denied";
+    }
   }
 
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (!publicKey) return "failed";
+  if (!publicKey) {
+    emitPushSupport();
+    return "failed";
+  }
 
   try {
     const registered = await registration();
@@ -100,6 +168,8 @@ export async function enablePush(): Promise<EnableResult> {
     return (await upload(subscription)) ? "ok" : "failed";
   } catch {
     return "failed";
+  } finally {
+    emitPushSupport();
   }
 }
 
@@ -107,9 +177,9 @@ export async function enablePush(): Promise<EnableResult> {
  * For an account that already has alerts. The push address can rotate, and sign-out drops it, so
  * the app re-registers this device on open. Permission was already given, so nothing is asked.
  */
-export async function resyncPush(): Promise<void> {
-  if (pushSupport() !== "granted") return;
-  await enablePush();
+export async function resyncPush(): Promise<boolean> {
+  if (pushSupport() !== "granted") return false;
+  return (await enablePush()) === "ok";
 }
 
 /** Sign-out: this device stops receiving the account's alerts, and stops being its address. */
@@ -127,5 +197,7 @@ export async function disablePush(): Promise<void> {
     await subscription.unsubscribe();
   } catch {
     // Signing out must not wait on this.
+  } finally {
+    emitPushSupport();
   }
 }
