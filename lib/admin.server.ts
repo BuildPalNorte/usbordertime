@@ -40,6 +40,8 @@ import { readAdminChat, type AdminChatMessage } from "@/lib/check-in.server";
 import { readPortViews } from "@/lib/port-view.server";
 import { readGuestPortViews, type GuestPortViews } from "@/lib/guest-activity.server";
 import { readArrivals, readGuestDays, type Arrivals } from "@/lib/visitor.server";
+import { listAdminBusinesses } from "@/lib/business.server";
+import type { AdminBusinessSummary } from "@/lib/business";
 import { headers } from "next/headers";
 
 /**
@@ -116,6 +118,8 @@ export type AdminData = {
   announcements: Announcement[];
   /** Campaign links and how many accounts and browsers each one brought. */
   campaigns: Campaign[];
+  /** Local business waitlist and active partners. */
+  businesses: AdminBusinessSummary[];
   /** Browsers that opened the sign-in screen, or null when the table could not be read. */
   arrivals: Arrivals | null;
   /** App opens in the last 7 Central days, or null when that read failed. */
@@ -266,12 +270,17 @@ async function readDashboard(): Promise<AdminData> {
     return [];
   });
 
+  const businessesQuery = listAdminBusinesses().catch((error: unknown) => {
+    mark(error, true);
+    return [];
+  });
+
   const opensQuery = readAppOpens(opensRange.from, opensRange.to).catch((error: unknown) => {
     mark(error, true);
     return null;
   });
 
-  const [facts, accounts, alertTotals, devices, schedules, cameras, feeds, feed, rawUsageRows, announcements, arrivals, guestDays, guestViews, campaigns, exchange, opens, chatRows] =
+  const [facts, accounts, alertTotals, devices, schedules, cameras, feeds, feed, rawUsageRows, announcements, arrivals, guestDays, guestViews, campaigns, businesses, exchange, opens, chatRows] =
     await Promise.all([
     factsQuery,
     accountsQuery.then(
@@ -328,6 +337,7 @@ async function readDashboard(): Promise<AdminData> {
     guestDaysQuery,
     guestViewsQuery,
     campaignsQuery,
+    businessesQuery,
     exchangeQuery,
     opensQuery,
     chatQuery,
@@ -424,6 +434,7 @@ async function readDashboard(): Promise<AdminData> {
     scheduleSummary: { total: scheduleTotal, enabled: scheduleOn },
     announcements,
     campaigns,
+    businesses,
     arrivals,
     opens,
     exchange,

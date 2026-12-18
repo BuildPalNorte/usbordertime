@@ -20,6 +20,7 @@ import { ArrowTrendingUpIcon } from "@heroicons-animated/react/arrow-trending-up
 import { ArrowsRightLeftIcon } from "@heroicons-animated/react/arrows-right-left";
 import { Bars3Icon, type Bars3IconHandle } from "@heroicons-animated/react/bars-3";
 import { BoltIcon } from "@heroicons-animated/react/bolt";
+import { BuildingStorefrontIcon } from "@heroicons-animated/react/building-storefront";
 import { ExclamationTriangleIcon } from "@heroicons-animated/react/exclamation-triangle";
 import { MapIcon } from "@heroicons-animated/react/map";
 import { MegaphoneIcon, type MegaphoneIconHandle } from "@heroicons-animated/react/megaphone";
@@ -121,6 +122,13 @@ export const ADMIN_NAV_ITEMS: readonly NavItem[] = [
     icon: ArrowTrendingUpIcon,
   },
   {
+    id: "businesses",
+    label: adminSectionLabel("businesses"),
+    subtitle: "Review partner waitlist signups, offer ideas, coupon activity, and launch approvals.",
+    group: "audience",
+    icon: BuildingStorefrontIcon,
+  },
+  {
     id: "broadcasts",
     label: adminSectionLabel("broadcasts"),
     subtitle: "Send or schedule push notifications and manage the active in-app notice.",
@@ -174,6 +182,7 @@ export function AdminShell({
   accountTotal,
   cameraCount,
   flaggedChatCount,
+  waitlistedBusinesses,
   initialAnnouncements,
   panels,
   children,
@@ -185,6 +194,7 @@ export function AdminShell({
   accountTotal: number;
   cameraCount: number;
   flaggedChatCount: number;
+  waitlistedBusinesses: number;
   initialAnnouncements: Announcement[];
   panels: Record<AdminSection, ReactNode>;
   children?: ReactNode;
@@ -345,6 +355,9 @@ export function AdminShell({
     }
     if (id === "cameras" && cameraCount > 0) {
       return { label: String(cameraCount), tone: "neutral" };
+    }
+    if (id === "businesses" && waitlistedBusinesses > 0) {
+      return { label: `${waitlistedBusinesses} new`, tone: "accent" };
     }
     if (id === "broadcasts") {
       if (activeAnnouncement) return { label: "Live", tone: "accent" };

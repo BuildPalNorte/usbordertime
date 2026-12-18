@@ -55,10 +55,25 @@ function createAuth() {
     // The request host is the origin. A fixed BETTER_AUTH_URL of localhost
     // made production reject www.usbordertime.com.
     baseURL: {
-      allowedHosts: ["www.usbordertime.com", "usbordertime.com", "localhost:3000", "127.0.0.1:3000"],
+      allowedHosts: [
+        "www.usbordertime.com",
+        "usbordertime.com",
+        "business.usbordertime.com",
+        "localhost:3000",
+        "business.localhost:3000",
+        "127.0.0.1:3000",
+      ],
       fallback: process.env.NODE_ENV === "production" ? "https://www.usbordertime.com" : "http://localhost:3000",
       protocol: "auto",
     },
+    trustedOrigins: [
+      "https://www.usbordertime.com",
+      "https://usbordertime.com",
+      "https://business.usbordertime.com",
+      "http://localhost:3000",
+      "http://business.localhost:3000",
+      "http://127.0.0.1:3000",
+    ],
     advanced: {
       trustedProxyHeaders: true,
     },

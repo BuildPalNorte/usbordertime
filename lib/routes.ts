@@ -9,6 +9,7 @@ export const SCHEDULES_PATH = "/schedules";
 export const EXCHANGE_PATH = "/exchange";
 export const ASK_PATH = "/ask";
 export const ADMIN_PATH = "/admin";
+export const BUSINESS_PATH = "/business";
 
 export function crossingPath(portNumber: string): string {
   return `/${portNumber}`;

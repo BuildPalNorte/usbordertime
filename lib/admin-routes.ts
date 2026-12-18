@@ -9,6 +9,7 @@ export const ADMIN_SECTIONS = [
   "cameras",
   "riders",
   "growth",
+  "businesses",
   "broadcasts",
 ] as const;
 
@@ -21,6 +22,7 @@ const SECTION_LABEL: Record<AdminSection, string> = {
   cameras: "Cameras",
   riders: "Riders",
   growth: "Growth",
+  businesses: "Businesses",
   broadcasts: "Broadcasts",
 };
 

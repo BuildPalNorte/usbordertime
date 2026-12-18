@@ -1,0 +1,15 @@
+---
+description: App-wide UI design patterns and visual restraint rules
+alwaysApply: true
+---
+
+# Design patterns
+
+## No decorative tags or eyebrow pills in headers and subheaders
+
+Never place pill badges, sparkle tags, or bordered category chips in headers, subheaders, or as eyebrows above page and section titles (`<h1>`, `<h2>`, hero headings, onboarding questions). They read as generic AI template chrome.
+
+- **Headers**: Use the brand mark separated from section context by a subtle hairline (`border-l border-line pl-3 text-[13px] font-medium text-muted`) and quiet text/icon utilities — not pill badges (see `BusinessSignIn`).
+- **Page & section headings**: Lead directly with clean typography (`h1` + muted supporting line). Let spacing, weight, and the copy itself carry context instead of a floating pill above the title (like `"Founding partner"`, `"Optional"`, `"Step 1"`, or sparkle chips).
+- **Cards & choice tiles**: Avoid decorative corner/eyebrow pill tags when plain typographic hierarchy or a quiet inline label does the job.
+- **When badges are acceptable**: Only for real, dynamic data status inside tables, logs, or live state indicators (e.g., coupon state `Active` / `Expired`, live validation result `Valid`, or numeric unread/active counts), never as ornamental labels above headings.

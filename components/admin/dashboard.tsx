@@ -1,6 +1,7 @@
 import { AccountList } from "@/components/admin/account-list";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { BroadcastsPanel } from "@/components/admin/broadcasts-panel";
+import { BusinessesPanel } from "@/components/admin/businesses-panel";
 import { CamerasPanel } from "@/components/admin/cameras-panel";
 import { GrowthPanel } from "@/components/admin/growth-panel";
 import { PulsePanel } from "@/components/admin/pulse-panel";
@@ -41,6 +42,8 @@ export function AdminDashboard({
     insights.accounts.length - insights.growth.reduce((sum, entry) => sum + entry.count, 0),
   );
 
+  const waitlistedBusinesses = data.businesses.filter((biz) => biz.status === "waitlisted").length;
+
   return (
     <AdminShell
       viewer={viewer}
@@ -50,6 +53,7 @@ export function AdminDashboard({
       accountTotal={data.accountTotal}
       cameraCount={data.cameraDirectory.length}
       flaggedChatCount={usageSummary.chatFlagged}
+      waitlistedBusinesses={waitlistedBusinesses}
       initialAnnouncements={data.announcements}
       panels={{
         pulse: (
@@ -107,6 +111,7 @@ export function AdminDashboard({
             now={now}
           />
         ),
+        businesses: <BusinessesPanel initialBusinesses={data.businesses} now={now} />,
         broadcasts: <BroadcastsPanel deviceCount={data.deviceCount} />,
       }}
     >

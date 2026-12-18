@@ -4,7 +4,13 @@ import { haptic } from "@/lib/haptics";
 import { signOutAndReload } from "@/lib/sign-out";
 import { useState } from "react";
 
-export function SignOutButton() {
+export function SignOutButton({
+  label = "Sign out",
+  busyLabel = "Signing out...",
+}: {
+  label?: string;
+  busyLabel?: string;
+}) {
   const [busy, setBusy] = useState(false);
 
   return (
@@ -21,7 +27,7 @@ export function SignOutButton() {
       }}
       className="inline-flex min-h-9 items-center rounded-full px-2 text-[13px] font-medium text-muted transition-colors hover:text-foreground active:text-foreground disabled:opacity-50"
     >
-      {busy ? "Signing out..." : "Sign out"}
+      {busy ? busyLabel : label}
     </button>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from "@/lib/ports";
 import { REFERRAL_LABEL, type Referral } from "@/lib/referral";
 import type { PortWaitTime } from "@/lib/border-wait-times";
+import { BUSINESS_COPY, type BusinessCopy } from "@/lib/business-copy";
 import { PACKET_COPY, type TramitesPacketCopy } from "@/lib/tramites-packet-copy";
 
 export type Locale = "en" | "es";
@@ -502,6 +503,7 @@ export type Copy = {
   mode: ModeCopy;
   tone: Record<Tone, string>;
   laneStatus: Record<StatusKey, string>;
+  business: BusinessCopy;
 };
 
 export type TramitesPathCopy = {
@@ -1428,6 +1430,7 @@ export const COPY: Record<Locale, Copy> = {
       lanesClosed: "Lanes closed",
       pending: "Update pending",
     },
+    business: BUSINESS_COPY.en,
   },
   es: {
     metaTitle: "Border Time",
@@ -2259,6 +2262,7 @@ export const COPY: Record<Locale, Copy> = {
       lanesClosed: "Carriles cerrados",
       pending: "Pendiente",
     },
+    business: BUSINESS_COPY.es,
   },
 };
 
